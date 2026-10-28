@@ -5,12 +5,17 @@ import { localized } from "@/i18n/localize";
 import { getCurrentUser } from "@/lib/auth/guards";
 import { Button } from "@/components/ui/button";
 import { ProductGrid } from "@/components/shop/product-grid";
+import { ProductCard } from "@/components/shop/product-card";
+import { ProductRail } from "@/components/shop/product-rail";
 import { SwatchStack } from "@/components/shop/swatch-stack";
 import { TrustBar } from "@/components/shop/trust-bar";
 import { BannerSlot } from "@/components/shop/banner-slot";
 import { BannerCarousel, type CarouselBanner } from "@/components/shop/banner-carousel";
 import { AnnouncementBar } from "@/components/shop/announcement-bar";
 import { CategoryIcon } from "@/components/shop/category-icon";
+import { GiveawaySpotlight } from "@/components/giveaways/giveaway-spotlight";
+import { getHomeGiveaway } from "@/lib/giveaways/queries";
+import { activeSeason } from "@/lib/seasonal";
 import { getAnnouncementBar, getRandomBannerSettings, listLiveBanners } from "@/lib/banners/queries";
 import type { BannerTheme } from "@/lib/generated/prisma/enums";
 import { resolveLink } from "@/lib/banners/display";
@@ -18,6 +23,7 @@ import type { FadeDirection } from "@/lib/banners/look";
 import { previewImageUrl } from "@/lib/storage/public-url";
 import {
   listComingSoonProducts,
+  listLiveHomeSections,
   listRandomBannerProducts,
   listLimitedTimeProducts,
   listNewestProducts,
@@ -28,6 +34,9 @@ import {
   type ProductCardData,
 } from "@/lib/products/storefront-queries";
 
+/** Cards fetched for a sliding shelf; four show at a time on desktop. */
+const RAIL_SIZE = 12;
+
 const RANDOM_THEMES: BannerTheme[] = ["PINK", "SKY", "LILAC", "MINT", "BUTTER"];
 
 export default async function HomePage({ params }: PageProps<"/[locale]">) {
@@ -36,16 +45,18 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   await connection(); // Prices and sale state depend on the current time.
   const now = new Date();
   const user = await getCurrentUser();
-  const [t, products, trending, onSale, limitedTime, comingSoon, categories, liveBanners, notice] = await Promise.all([
+  const [t, products, trending, onSale, limitedTime, comingSoon, categories, liveBanners, notice, homeSections, giveaway] = await Promise.all([
     getTranslations("home"),
     listNewestProducts(locale, 8, now, user?.id ?? null),
-    listTrendingProducts(locale, 4, now, user?.id ?? null),
+    listTrendingProducts(locale, RAIL_SIZE, now, user?.id ?? null),
     listOnSaleProducts(locale, 4, now, user?.id ?? null),
-    listLimitedTimeProducts(locale, 4, now, user?.id ?? null),
-    listComingSoonProducts(locale, 4, now, user?.id ?? null),
+    listLimitedTimeProducts(locale, RAIL_SIZE, now, user?.id ?? null),
+    listComingSoonProducts(locale, RAIL_SIZE, now, user?.id ?? null),
     listShopCategories(now),
     listLiveBanners(now),
     getAnnouncementBar(),
+    listLiveHomeSections(locale, now, user?.id ?? null),
+    getHomeGiveaway(locale, user?.id ?? null, now),
   ]);
   const randomSettings = await getRandomBannerSettings();
   // A new pick on every visit (the page is rendered per request).
@@ -137,6 +148,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       </section>
       )}
 
+      {giveaway && <GiveawaySpotlight giveaway={giveaway} now={now} halloween={activeSeason(now) === "halloween"} />}
+
       <section aria-label={t("trust.label")} className="border-y bg-muted/30">
         <div className="mx-auto max-w-6xl px-4 py-5">
           <TrustBar />
@@ -171,6 +184,11 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         </nav>
       )}
 
+      {/* Admin-made rows (e.g. a seasonal pick) lead the shelves. */}
+      {homeSections.map((s) => (
+        <Shelf key={s.id} id={`section-${s.id}`} title={s.title} hint={s.subtitle ?? undefined} products={s.items} />
+      ))}
+
       {/* Rows exist only while something qualifies, so the page never shows an empty shelf. */}
       <Shelf id="on-sale" title={t("onSale")} products={onSale} viewAll={{ href: "/shop?sale=1", label: t("viewAll") }} />
       <Shelf
@@ -179,9 +197,16 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         hint={t("comingSoonHint")}
         products={comingSoon}
         viewAll={{ href: "/shop?soon=1", label: t("viewAll") }}
+        rail
       />
-      <Shelf id="trending" title={t("trending")} hint={t("trendingHint", { days: TRENDING_WINDOW_DAYS })} products={trending} />
-      <Shelf id="limited-time" title={t("limitedTime")} hint={t("limitedTimeHint")} products={limitedTime} />
+      <Shelf
+        id="trending"
+        title={t("trending")}
+        hint={t("trendingHint", { days: TRENDING_WINDOW_DAYS })}
+        products={trending}
+        rail
+      />
+      <Shelf id="limited-time" title={t("limitedTime")} hint={t("limitedTimeHint")} products={limitedTime} rail />
       <Shelf
         id="new-arrivals"
         title={t("newArrivals")}
@@ -200,7 +225,10 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   );
 }
 
-/** One product row: heading, optional hint and "view all", then the grid. Hidden when empty unless `always`. */
+/**
+ * One product row: heading, optional hint and "view all", then the cards. Hidden when empty unless
+ * `always`. A `rail` shelf slides sideways a page of cards at a time instead of wrapping.
+ */
 function Shelf({
   id,
   title,
@@ -208,6 +236,7 @@ function Shelf({
   products,
   viewAll,
   always = false,
+  rail = false,
 }: {
   id: string;
   title: string;
@@ -215,22 +244,41 @@ function Shelf({
   products: ProductCardData[];
   viewAll?: { href: string; label: string };
   always?: boolean;
+  rail?: boolean;
 }) {
   if (products.length === 0 && !always) return null;
+  const heading = (
+    <div className="space-y-1">
+      <h2 id={id} className="text-2xl sm:text-[1.75rem]">
+        {title}
+      </h2>
+      {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+    </div>
+  );
+  const viewAllLink = viewAll && (
+    <Link href={viewAll.href} className="shrink-0 text-sm font-medium text-brand-strong underline-offset-4 hover:underline">
+      {viewAll.label}
+    </Link>
+  );
+
+  if (rail && products.length > 0) {
+    return (
+      <section aria-labelledby={id} className="motion-reveal mx-auto max-w-6xl px-4 pt-14">
+        <ProductRail label={title} heading={heading} actions={viewAllLink}>
+          {products.map((p) => (
+            <li key={p.id}>
+              <ProductCard product={p} />
+            </li>
+          ))}
+        </ProductRail>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby={id} className="motion-reveal mx-auto max-w-6xl space-y-5 px-4 pt-14">
       <div className="flex items-end justify-between gap-3">
-        <div className="space-y-1">
-          <h2 id={id} className="text-2xl sm:text-[1.75rem]">
-            {title}
-          </h2>
-          {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
-        </div>
-        {viewAll && (
-          <Link href={viewAll.href} className="shrink-0 text-sm font-medium text-brand-strong underline-offset-4 hover:underline">
-            {viewAll.label}
-          </Link>
-        )}
+        {heading}
+        {viewAllLink}
       </div>
       <ProductGrid products={products} priority={false} />
     </section>

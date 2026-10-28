@@ -40,6 +40,18 @@
   "trendingHint": "Best sellers in the last {days} days",
   "comingSoon": "Coming soon",
   "comingSoonHint": "Preview the details now — ordering opens at launch time",
+  "giveaway": {
+    "eyebrow": "Giveaway",
+    "ctaEnter": "Join for free",
+    "ctaEntered": "You're in · View details",
+    "ctaResults": "See the winners",
+    "ctaDetails": "View details",
+    "free": "Free to enter · one entry per account"
+  },
+  "rail": {
+    "previous": "Previous products",
+    "next": "Next products"
+  },
   "announcementBar": {
     "label": "Announcement",
     "dismiss": "Dismiss announcement"

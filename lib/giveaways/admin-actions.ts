@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { GIVEAWAY_CACHE_TAG } from "@/lib/giveaways/queries";
 import { requireAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma/client";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -20,6 +21,8 @@ class PrizesLocked extends Error {}
 class BadPrize extends Error {}
 
 function revalidateGiveaways(id?: string) {
+  revalidateTag(GIVEAWAY_CACHE_TAG, { expire: 0 });
+  revalidatePath("/", "layout");
   revalidatePath("/admin/giveaways");
   if (id) revalidatePath(`/admin/giveaways/${id}`);
   revalidatePath("/[locale]/giveaways", "page");

@@ -12,10 +12,16 @@ import { NotificationBell } from "@/components/notifications/notification-bell";
 import { NAV_LINKS } from "./nav-links";
 import { hasSessionCookie } from "@/lib/auth/guards";
 import { activeSeason } from "@/lib/seasonal";
+import { hasOpenGiveaway } from "@/lib/giveaways/queries";
 import { HalloweenHeaderBats, Pumpkin } from "./seasonal-decor";
 
 export async function SiteHeader() {
-  const [t, locale, hasSession] = await Promise.all([getTranslations("common"), getLocale(), hasSessionCookie()]);
+  const [t, locale, hasSession, giveawayOpen] = await Promise.all([
+    getTranslations("common"),
+    getLocale(),
+    hasSessionCookie(),
+    hasOpenGiveaway(new Date()),
+  ]);
   const searchAction = getPathname({ href: "/search", locale });
   const halloween = activeSeason() === "halloween";
 
@@ -36,9 +42,18 @@ export async function SiteHeader() {
             <Link
               key={l.href}
               href={l.href}
-              className="rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="relative rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               {t(`nav.${l.key}`)}
+              {l.key === "giveaways" && giveawayOpen && (
+                <>
+                  <span className="sr-only"> ({t("header.giveawayOpen")})</span>
+                  <span aria-hidden className="absolute top-1 right-1 flex size-2">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-strong opacity-60 motion-reduce:animate-none" />
+                    <span className="relative inline-flex size-2 rounded-full bg-brand-strong" />
+                  </span>
+                </>
+              )}
             </Link>
           ))}
         </nav>

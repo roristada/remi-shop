@@ -10,6 +10,7 @@
     "contact": "Contact"
   },
   "header": {
+    "giveawayOpen": "a giveaway is open",
     "search": "Search products",
     "searchPlaceholder": "Search brushes, textures, fonts...",
     "wishlist": "Wishlist",

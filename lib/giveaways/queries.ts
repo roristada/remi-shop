@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma/client";
 import { localized } from "@/i18n/localize";
 import { checkoutProductSelect, checkoutVariantSelect, toCheckoutProduct } from "@/lib/cart/queries";
@@ -6,7 +7,15 @@ import { getOwnership } from "@/lib/orders/ownership";
 import { evaluateLine } from "@/lib/orders/rules";
 import { toHundredths } from "@/lib/pricing/calculate";
 import { previewImageSrc, previewImageUrl } from "@/lib/storage/public-url";
-import { entrantName, giveawayPhase, isSubstituteAllowed, maskWinnerName, winnerState, type WinnerState } from "@/lib/giveaways/rules";
+import {
+  entrantName,
+  giveawayPhase,
+  isSubstituteAllowed,
+  maskWinnerName,
+  winnerState,
+  type GiveawayPhase,
+  type WinnerState,
+} from "@/lib/giveaways/rules";
 import { prizeBlock, type PrizeBlock } from "@/lib/giveaways/service";
 
 const MAX_PUBLIC_GIVEAWAYS = 60;
@@ -52,6 +61,107 @@ export async function listPublicGiveaways(locale: string, now: Date) {
 export type PublicGiveawayCard = Awaited<ReturnType<typeof listPublicGiveaways>>["running"][number];
 
 /** One published giveaway with its prizes, results and the viewer's own entry / win. `includeDraft`: admin preview. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The home card announces a giveaway this far ahead, and keeps showing results this long after. */
+const HOME_LEAD_DAYS = 7;
+const HOME_AFTER_DAYS = 3;
+const HOME_PRIZE_THUMBS = 4;
+/** Which giveaway wins the home card when several qualify. */
+const HOME_PHASE_RANK: Record<GiveawayPhase, number> = { OPEN: 0, UPCOMING: 1, CLOSED: 2, DRAWN: 3, DRAFT: 4 };
+
+/**
+ * The one giveaway the home page spotlights: open now (closing soonest), else opening within
+ * HOME_LEAD_DAYS, else closed or drawn within the last HOME_AFTER_DAYS. Null when none qualifies.
+ */
+export async function getHomeGiveaway(locale: string, userId: string | null, now: Date) {
+  const recent = new Date(now.getTime() - HOME_AFTER_DAYS * DAY_MS);
+  const rows = await prisma.giveaway.findMany({
+    where: {
+      isPublished: true,
+      startsAt: { lte: new Date(now.getTime() + HOME_LEAD_DAYS * DAY_MS) },
+      OR: [{ drawnAt: null, endsAt: { gte: recent } }, { drawnAt: { gte: recent } }],
+    },
+    orderBy: [{ endsAt: "asc" }, { startsAt: "asc" }],
+    take: 10,
+    select: {
+      id: true,
+      slug: true,
+      titleTH: true,
+      titleEN: true,
+      imagePath: true,
+      startsAt: true,
+      endsAt: true,
+      isPublished: true,
+      drawnAt: true,
+      _count: { select: { entries: true } },
+      prizes: {
+        orderBy: { sortOrder: "asc" },
+        select: {
+          winnerCount: true,
+          product: { select: { nameTH: true, nameEN: true, images: firstImage } },
+          variant: { select: { imagePath: true } },
+        },
+      },
+    },
+  });
+  // Stable sort keeps the query order (closing soonest) within a phase.
+  const g = rows
+    .map((r) => ({ ...r, phase: giveawayPhase(r, now) }))
+    .sort((a, b) => HOME_PHASE_RANK[a.phase] - HOME_PHASE_RANK[b.phase])[0];
+  if (!g) return null;
+
+  const entry = userId
+    ? await prisma.giveawayEntry.findUnique({
+        where: { giveawayId_userId: { giveawayId: g.id, userId } },
+        select: { id: true },
+      })
+    : null;
+
+  return {
+    slug: g.slug,
+    title: localized(locale, g.titleTH, g.titleEN),
+    imageUrl: g.imagePath ? previewImageUrl(g.imagePath) : null,
+    startsAt: g.startsAt,
+    endsAt: g.endsAt,
+    phase: g.phase,
+    entries: g._count.entries,
+    winners: g.prizes.reduce((n, p) => n + p.winnerCount, 0),
+    prizes: g.prizes.slice(0, HOME_PRIZE_THUMBS).map((p) => ({
+      name: localized(locale, p.product.nameTH, p.product.nameEN),
+      imageUrl: p.variant?.imagePath
+        ? previewImageUrl(p.variant.imagePath)
+        : p.product.images[0]
+          ? previewImageSrc(p.product.images[0], "card")
+          : null,
+    })),
+    morePrizes: Math.max(0, g.prizes.length - HOME_PRIZE_THUMBS),
+    entered: entry !== null,
+  };
+}
+
+export type HomeGiveaway = NonNullable<Awaited<ReturnType<typeof getHomeGiveaway>>>;
+
+/** Data-cache tag on the header's "giveaway open" lookup; giveaway admin writes expire it. */
+export const GIVEAWAY_CACHE_TAG = "giveaways";
+
+const cachedGiveawayWindows = unstable_cache(
+  () =>
+    prisma.giveaway.findMany({
+      where: { isPublished: true, drawnAt: null },
+      select: { startsAt: true, endsAt: true },
+      take: 20,
+    }),
+  ["giveaway-windows"],
+  { revalidate: 300, tags: [GIVEAWAY_CACHE_TAG] },
+);
+
+/** Whether any giveaway takes entries right now (header dot). Cached; dates come back as strings. */
+export async function hasOpenGiveaway(now: Date): Promise<boolean> {
+  const rows = await cachedGiveawayWindows();
+  const t = now.getTime();
+  return rows.some((r) => new Date(r.startsAt).getTime() <= t && t < new Date(r.endsAt).getTime());
+}
+
 export async function getPublicGiveaway(slug: string, locale: string, userId: string | null, now: Date, includeDraft = false) {
   const g = await prisma.giveaway.findFirst({
     where: { slug, ...(includeDraft ? {} : { isPublished: true }) },
