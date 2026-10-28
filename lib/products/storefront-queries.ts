@@ -19,6 +19,7 @@ import {
 import { previewImageSrc } from "@/lib/storage/public-url";
 import { listActiveSoftwareTags } from "@/lib/software-tags/queries";
 import { ratingAverage } from "@/lib/reviews/rules";
+import { HOME_SECTION_ORDER, liveHomeSectionWhere } from "@/lib/home-sections/queries";
 import {
   activeDiscountWhere,
   browsableProductWhere,
@@ -386,6 +387,48 @@ export async function listComingSoonProducts(locale: string, take = 4, now: Date
     select: cardSelect(userId, now),
   });
   return rows.map((r) => toCard(r, locale, now));
+}
+
+/** Most admin-made sections the home page shows at once, and cards in each. */
+export const MAX_LIVE_HOME_SECTIONS = 6;
+export const HOME_SECTION_SIZE = 8;
+
+export type HomeSectionRow = { id: string; title: string; subtitle: string | null; items: ProductCardData[] };
+
+/**
+ * Admin-made home rows running now, each with its products in admin order. Unpublished and
+ * ended products drop out on their own; sections left empty are skipped.
+ */
+export async function listLiveHomeSections(
+  locale: string,
+  now: Date = new Date(),
+  userId: string | null = null,
+): Promise<HomeSectionRow[]> {
+  const sections = await prisma.homeSection.findMany({
+    where: liveHomeSectionWhere(now),
+    orderBy: HOME_SECTION_ORDER,
+    take: MAX_LIVE_HOME_SECTIONS,
+    select: { id: true, titleTH: true, titleEN: true, subtitleTH: true, subtitleEN: true },
+  });
+  // One lookup per section; live sections are few (capped above).
+  const items = await Promise.all(
+    sections.map((s) =>
+      prisma.homeSectionItem.findMany({
+        where: { sectionId: s.id, product: listedProductWhere(now) },
+        orderBy: { sortOrder: "asc" },
+        take: HOME_SECTION_SIZE,
+        select: { product: { select: cardSelect(userId, now) } },
+      }),
+    ),
+  );
+  return sections
+    .map((s, i) => ({
+      id: s.id,
+      title: localized(locale, s.titleTH, s.titleEN),
+      subtitle: localized(locale, s.subtitleTH, s.subtitleEN) || null,
+      items: items[i].map((it) => toCard(it.product, locale, now)),
+    }))
+    .filter((s) => s.items.length > 0);
 }
 
 /** Pictures of a product's active options (option id → picture path). */

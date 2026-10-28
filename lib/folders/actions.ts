@@ -1,20 +1,11 @@
 "use server";
 
-import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma/client";
 import { isNotFound, isUniqueViolation } from "@/lib/prisma/errors";
 import { fail, formString, invalid, ok, type ActionResult } from "@/lib/actions/result";
-import { folderSchema, idSchema, MAX_REORDER_ITEMS } from "@/lib/validation/product";
+import { folderSchema, idSchema, parseIdList } from "@/lib/validation/product";
 import { revalidateCatalog } from "@/lib/products/revalidate";
-
-const idListSchema = z.array(idSchema).min(1).max(MAX_REORDER_ITEMS);
-
-function parseIdList(ids: unknown): string[] | null {
-  const parsed = idListSchema.safeParse(ids);
-  if (!parsed.success || new Set(parsed.data).size !== parsed.data.length) return null;
-  return parsed.data;
-}
 
 function writeError(error: unknown, context: string): ActionResult {
   if (isUniqueViolation(error)) return fail("slug นี้ถูกใช้แล้ว", { slug: "slug นี้ถูกใช้แล้ว" });

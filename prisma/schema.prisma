@@ -313,6 +313,7 @@ model Product {
   reviews         Review[]
   variants        ProductVariant[]
   giveawayPrizes  GiveawayPrize[]
+  homeSections    HomeSectionItem[]
 
   @@index([categoryId])
   @@index([folderId, folderSortOrder])
@@ -929,6 +930,41 @@ model Announcement {
 
   @@index([isActive, startAt, endAt])
   @@map("announcements")
+}
+
+/// Admin-made product row on the home page (e.g. a Halloween pick), shown above the built-in shelves.
+/// A product can sit in any number of sections, unlike Folder.
+model HomeSection {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  titleTH    String    @map("title_th")
+  titleEN    String    @map("title_en")
+  subtitleTH String?   @map("subtitle_th")
+  subtitleEN String?   @map("subtitle_en")
+  /// Shown only within [startAt, endAt) (server time); null = open-ended.
+  startAt    DateTime? @map("start_at") @db.Timestamptz(6)
+  endAt      DateTime? @map("end_at") @db.Timestamptz(6)
+  isActive   Boolean   @default(true) @map("is_active")
+  sortOrder  Int       @default(0) @map("sort_order")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  items HomeSectionItem[]
+
+  @@index([isActive, sortOrder])
+  @@map("home_sections")
+}
+
+model HomeSectionItem {
+  sectionId String @map("section_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  sortOrder Int    @default(0) @map("sort_order")
+
+  section HomeSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  product Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([sectionId, productId])
+  @@index([productId])
+  @@map("home_section_items")
 }
 
 // ─────────────────────────── Settings ────────────────────────────

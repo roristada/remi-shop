@@ -8,12 +8,8 @@ import {
   closestCenter,
   DndContext,
   DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
   pointerWithin,
   useDroppable,
-  useSensor,
-  useSensors,
   type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
@@ -23,7 +19,6 @@ import {
   arrayMove,
   rectSortingStrategy,
   SortableContext,
-  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
@@ -44,6 +39,7 @@ import {
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { runWithToast, SelectInput, TextInput } from "@/components/admin/form-controls";
 import { ProductStatusBadge } from "@/components/admin/product-status-badge";
+import { DND_A11Y, useLocalOrder, useSortSensors } from "@/components/admin/sortable";
 import {
   addProductsToFolder,
   deleteFolder,
@@ -78,40 +74,6 @@ type FolderOption = { id: string; nameTH: string };
 
 // Radix Select forbids "" as a value; this one means "no folder".
 const NO_FOLDER = "_none";
-
-const DND_A11Y = {
-  screenReaderInstructions: {
-    draggable:
-      "กด Space หรือ Enter เพื่อจับ ใช้ลูกศรเพื่อย้าย แล้วกด Space หรือ Enter อีกครั้งเพื่อวาง กด Escape เพื่อยกเลิก",
-  },
-  announcements: {
-    onDragStart: () => "จับแล้ว",
-    onDragOver: () => "",
-    onDragEnd: ({ over }: { over: unknown }) => (over ? "วางแล้ว" : "ยกเลิกการย้าย"),
-    onDragCancel: () => "ยกเลิกการย้าย",
-  },
-};
-
-function useSortSensors() {
-  return useSensors(
-    // Small distance so clicks on buttons/selects inside a card don't start a drag.
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
-}
-
-/** Local order for instant feedback while dragging; resets whenever the server sends new data. */
-function useLocalOrder<T>(serverItems: T) {
-  const [items, setItems] = useState(serverItems);
-  const [seen, setSeen] = useState(serverItems);
-  if (serverItems !== seen) {
-    setSeen(serverItems);
-    setItems(serverItems);
-  }
-  return [items, setItems] as const;
-}
 
 const anchorId = (id: string) => `folder-${id}`;
 

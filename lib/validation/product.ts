@@ -174,6 +174,15 @@ export const folderSchema = z.object({
 /** Upper bound for one drag-reorder request (folders or products in a folder). */
 export const MAX_REORDER_ITEMS = 1000;
 
+const idListSchema = z.array(idSchema).min(1).max(MAX_REORDER_ITEMS);
+
+/** A non-empty list of distinct ids (reorder / bulk-add requests), or null when malformed. */
+export function parseIdList(ids: unknown): string[] | null {
+  const parsed = idListSchema.safeParse(ids);
+  if (!parsed.success || new Set(parsed.data).size !== parsed.data.length) return null;
+  return parsed.data;
+}
+
 /** Upper bound for one bulk admin action (a few pages of the product list). */
 export const MAX_BULK_ITEMS = 100;
 
