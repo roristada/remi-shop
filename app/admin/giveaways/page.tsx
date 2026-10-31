@@ -27,7 +27,7 @@ export default async function AdminGiveawaysPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">กิจกรรมแจกของ</h1>
-          <p className="text-sm text-muted-foreground">ลูกค้าลงทะเบียนฟรี 1 คน 1 สิทธิ์ ปิดลงทะเบียนแล้วกดสุ่มผู้โชคดี ผู้ชนะยืนยันรับรางวัลภายใน 7 วัน</p>
+          <p className="text-sm text-muted-foreground">ลูกค้าลงทะเบียนฟรี 1 คน 1 สิทธิ์ ปิดลงทะเบียนแล้วกดสุ่มผู้โชคดี ผู้ชนะยืนยันรับรางวัลภายในจำนวนวันที่ตั้งไว้ในแต่ละกิจกรรม</p>
         </div>
         <Button asChild className="h-10 rounded-full px-5">
           <Link href="/admin/giveaways/new">

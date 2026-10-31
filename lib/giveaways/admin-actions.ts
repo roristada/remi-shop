@@ -40,6 +40,7 @@ function parseGiveaway(formData: FormData) {
       startsAt: formString(formData, "startsAt"),
       endsAt: formString(formData, "endsAt"),
       isPublished: formData.get("isPublished") === "on",
+      claimDays: formString(formData, "claimDays"),
     }),
     prizes: parsePrizesJson(formString(formData, "prizes")),
   };
@@ -109,9 +110,10 @@ export async function updateGiveaway(id: string, _prev: ActionResult | null, for
       const current = await tx.giveaway.findUnique({ where: { id }, select: { drawnAt: true } });
       if (!current) return false;
       if (current.drawnAt) {
-        // Drawn: the window and publish state are history now; only the texts and slug may change.
-        const { slug, titleTH, titleEN, descriptionTH, descriptionEN } = details.data;
-        await tx.giveaway.update({ where: { id }, data: { slug, titleTH, titleEN, descriptionTH, descriptionEN } });
+        // Drawn: the window and publish state are history now; texts, slug and the claim days (used by
+        // later redraws; deadlines already given to winners stay) may still change.
+        const { slug, titleTH, titleEN, descriptionTH, descriptionEN, claimDays } = details.data;
+        await tx.giveaway.update({ where: { id }, data: { slug, titleTH, titleEN, descriptionTH, descriptionEN, claimDays } });
         return true;
       }
       if (!prizes.success) throw new BadPrize();

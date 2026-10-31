@@ -1085,6 +1085,8 @@ model Giveaway {
   isPublished   Boolean   @default(false) @map("is_published")
   /// First draw. Prizes are locked from then on.
   drawnAt       DateTime? @map("drawn_at") @db.Timestamptz(6)
+  /// Days a winner has to claim, counted from their draw. Used by every draw and redraw.
+  claimDays     Int       @default(7) @map("claim_days")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

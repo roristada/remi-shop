@@ -18,6 +18,7 @@ import {
   updateGiveaway,
 } from "@/lib/giveaways/admin-actions";
 import type { PrizeCandidate } from "@/lib/giveaways/admin-queries";
+import { CLAIM_DAYS_MAX, CLAIM_DAYS_MIN, DEFAULT_CLAIM_DAYS } from "@/lib/giveaways/rules";
 import { GIVEAWAY_DESCRIPTION_MAX, GIVEAWAY_PRIZES_MAX, GIVEAWAY_TITLE_MAX, GIVEAWAY_WINNERS_MAX } from "@/lib/validation/giveaway";
 import { acceptAttribute, IMAGE_FILE_TYPES } from "@/lib/storage/file-types";
 import { formatTHB } from "@/lib/pricing/calculate";
@@ -33,6 +34,7 @@ export type GiveawayFormValues = {
   startsAt: string;
   endsAt: string;
   isPublished: boolean;
+  claimDays: number;
   imageUrl: string | null;
   prizes: PrizeLine[];
 };
@@ -48,6 +50,7 @@ export const EMPTY_GIVEAWAY: GiveawayFormValues = {
   startsAt: "",
   endsAt: "",
   isPublished: false,
+  claimDays: DEFAULT_CLAIM_DAYS,
   imageUrl: null,
   prizes: [],
 };
@@ -67,7 +70,7 @@ export function GiveawayForm({
   giveawayId: string | null;
   values: GiveawayFormValues;
   candidates: PrizeCandidate[];
-  /** Drawn: only texts and slug can change. */
+  /** Drawn: only texts, slug and claim days can change. */
   locked: boolean;
 }) {
   const router = useRouter();
@@ -161,6 +164,21 @@ export function GiveawayForm({
             {values.isPublished && <input type="hidden" name="isPublished" value="on" />}
           </>
         )}
+        <TextInput
+          label="ระยะเวลายืนยันรับรางวัล (วัน)"
+          name="claimDays"
+          type="number"
+          min={CLAIM_DAYS_MIN}
+          max={CLAIM_DAYS_MAX}
+          defaultValue={values.claimDays}
+          wrapperClassName="max-w-xs"
+          hint={
+            locked
+              ? "นับจากเวลาที่สุ่ม · แก้แล้วมีผลกับการสุ่มแทนครั้งถัดไปเท่านั้น ผู้ชนะที่สุ่มไปแล้วใช้เวลาเดิม"
+              : "นับจากเวลาที่สุ่ม · ถ้าของรางวัลต้องซื้อจากต้นทาง ให้ตั้งให้หมดก่อนต้นทางปิดขาย"
+          }
+          error={err("claimDays")}
+        />
       </FormSection>
 
       <FormSection

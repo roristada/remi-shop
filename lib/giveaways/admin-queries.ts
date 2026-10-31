@@ -43,6 +43,7 @@ export async function getAdminGiveaway(id: string) {
       endsAt: true,
       isPublished: true,
       drawnAt: true,
+      claimDays: true,
       updatedAt: true,
       prizes: {
         orderBy: { sortOrder: "asc" },

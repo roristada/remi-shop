@@ -39,6 +39,7 @@ export async function drawWinnersTx(tx: Tx, giveawayId: string, now: Date): Prom
       startsAt: true,
       endsAt: true,
       drawnAt: true,
+      claimDays: true,
       prizes: {
         orderBy: { sortOrder: "asc" },
         select: {
@@ -71,7 +72,7 @@ export async function drawWinnersTx(tx: Tx, giveawayId: string, now: Date): Prom
   let pool = entries;
   let drawn = 0;
   let unfilled = 0;
-  const deadline = claimDeadline(now);
+  const deadline = claimDeadline(now, giveaway.claimDays);
   for (const prize of giveaway.prizes) {
     const slots = openSlots(
       prize.winnerCount,

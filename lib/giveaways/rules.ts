@@ -1,7 +1,9 @@
 // Pure giveaway rules (no DB): phases, the draw, claim deadlines and substitute prizes.
 
-/** Days a winner has to claim before the admin may redraw the slot. */
-export const CLAIM_DAYS = 7;
+/** Days a winner has to claim before the admin may redraw the slot; set per giveaway. */
+export const DEFAULT_CLAIM_DAYS = 7;
+export const CLAIM_DAYS_MIN = 1;
+export const CLAIM_DAYS_MAX = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -38,8 +40,8 @@ export function canEditPrizes(g: GiveawayPhaseInput): boolean {
   return g.drawnAt === null;
 }
 
-export function claimDeadline(drawnAt: Date): Date {
-  return new Date(drawnAt.getTime() + CLAIM_DAYS * DAY_MS);
+export function claimDeadline(drawnAt: Date, claimDays: number): Date {
+  return new Date(drawnAt.getTime() + claimDays * DAY_MS);
 }
 
 /** CLAIMED: prize delivered. FORFEITED: deadline missed and the slot was redrawn. EXPIRED: deadline missed, not yet redrawn. */

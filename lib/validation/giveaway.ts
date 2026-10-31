@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalDateTime, slugSchema } from "@/lib/validation/product";
+import { CLAIM_DAYS_MAX, CLAIM_DAYS_MIN } from "@/lib/giveaways/rules";
 
 // Admin is Thai-only, so messages are Thai strings (not translation keys).
 
@@ -42,6 +43,11 @@ export const giveawaySchema = z
     startsAt: requiredDateTime,
     endsAt: requiredDateTime,
     isPublished: z.boolean(),
+    claimDays: z.coerce
+      .number("กรุณากรอกจำนวนวัน")
+      .int("กรอกเป็นจำนวนวันเต็ม")
+      .min(CLAIM_DAYS_MIN, `อย่างน้อย ${CLAIM_DAYS_MIN} วัน`)
+      .max(CLAIM_DAYS_MAX, `ไม่เกิน ${CLAIM_DAYS_MAX} วัน`),
   })
   .refine((v) => v.endsAt > v.startsAt, { message: "เวลาปิดต้องหลังเวลาเปิด", path: ["endsAt"] });
 

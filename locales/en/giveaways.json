@@ -22,7 +22,7 @@
   "prizes": "Prizes",
   "prizeWinners": "{count, plural, one {# winner} other {# winners}}",
   "details": "Details and rules",
-  "rules": "Free to join, one entry per account · one prize per person · winners must claim within 7 days or a new winner is drawn",
+  "rules": "Free to join, one entry per account · one prize per person · winners must claim within {days} days or a new winner is drawn",
   "enter": "Join the giveaway",
   "entering": "Joining…",
   "entered": "You're in",

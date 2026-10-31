@@ -37,10 +37,10 @@ const WINNER_LABEL: Record<WinnerState, string> = {
 };
 
 /** After the draw: why slots are open (missed deadlines vs. too few entrants) and whether a redraw can fill them. */
-function drawnSummary(slots: number, expired: number, drawable: number): string {
+function drawnSummary(slots: number, expired: number, drawable: number, claimDays: number): string {
   if (slots === 0) return "ผู้ชนะยืนยันรับครบแล้ว หรือยังอยู่ในเวลายืนยัน";
   const parts: string[] = [];
-  if (expired > 0) parts.push(`ผู้ชนะ ${expired} คนไม่ยืนยันรับภายใน 7 วัน`);
+  if (expired > 0) parts.push(`ผู้ชนะ ${expired} คนไม่ยืนยันรับภายใน ${claimDays} วัน`);
   if (slots > expired) parts.push(`อีก ${slots - expired} รางวัลยังไม่มีผู้ได้รับ`);
   parts.push(drawable > 0 ? `สุ่มแทนได้จากผู้ลงทะเบียนที่เหลือ ${drawable} คน` : "ไม่มีผู้ลงทะเบียนเหลือให้สุ่ม");
   return parts.join(" · ");
@@ -103,11 +103,11 @@ export default async function EditGiveawayPage({ params, searchParams }: PagePro
             <div>
               <h2 className="font-semibold">ผลการสุ่ม</h2>
               <p className="text-sm text-muted-foreground">
-                {phase === "CLOSED" ? `ปิดลงทะเบียนแล้ว · พร้อมสุ่ม ${slots} รางวัลจากผู้ลงทะเบียน ${drawable} คน` : drawnSummary(slots, expired, drawable)}
+                {phase === "CLOSED" ? `ปิดลงทะเบียนแล้ว · พร้อมสุ่ม ${slots} รางวัลจากผู้ลงทะเบียน ${drawable} คน` : drawnSummary(slots, expired, drawable, g.claimDays)}
               </p>
             </div>
             {(phase === "CLOSED" || (slots > 0 && drawable > 0)) && (
-              <DrawButton id={g.id} redraw={phase === "DRAWN"} slots={slots} candidates={drawable} />
+              <DrawButton id={g.id} redraw={phase === "DRAWN"} slots={slots} candidates={drawable} claimDays={g.claimDays} />
             )}
           </div>
           {winners.length > 0 && (
@@ -184,6 +184,7 @@ export default async function EditGiveawayPage({ params, searchParams }: PagePro
           startsAt: toBangkokDateTimeLocal(g.startsAt),
           endsAt: toBangkokDateTimeLocal(g.endsAt),
           isPublished: g.isPublished,
+          claimDays: g.claimDays,
           imageUrl: g.imagePath ? previewImageUrl(g.imagePath) : null,
           prizes: g.prizes.map((p) => ({ productId: p.productId, variantId: p.variantId, winnerCount: p.winnerCount })),
         }}

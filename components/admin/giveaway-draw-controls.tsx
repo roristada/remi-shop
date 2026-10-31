@@ -9,7 +9,19 @@ import { runWithToast } from "@/components/admin/form-controls";
 import { drawGiveawayWinners, setEntryDisqualified } from "@/lib/giveaways/admin-actions";
 
 /** "Draw winners" / "redraw" with a confirmation; the server re-checks the phase and open slots. */
-export function DrawButton({ id, redraw, slots, candidates }: { id: string; redraw: boolean; slots: number; candidates: number }) {
+export function DrawButton({
+  id,
+  redraw,
+  slots,
+  candidates,
+  claimDays,
+}: {
+  id: string;
+  redraw: boolean;
+  slots: number;
+  candidates: number;
+  claimDays: number;
+}) {
   const router = useRouter();
   return (
     <ConfirmDialog
@@ -20,7 +32,7 @@ export function DrawButton({ id, redraw, slots, candidates }: { id: string; redr
             จะสุ่ม {Math.min(slots, candidates)} คนจากผู้ลงทะเบียนที่ยังไม่ได้รางวัลและไม่ถูกตัดสิทธิ์ {candidates} คน
             {slots > candidates && ` (ผู้ลงทะเบียนไม่พอ รางวัลจะเหลือ ${slots - candidates} รางวัล)`}
           </p>
-          <p>ผู้ได้รับรางวัลจะได้รับแจ้งเตือนบนเว็บ และต้องกดยืนยันรับภายใน 7 วัน ผลการสุ่มแก้ไขไม่ได้</p>
+          <p>ผู้ได้รับรางวัลจะได้รับแจ้งเตือนบนเว็บ และต้องกดยืนยันรับภายใน {claimDays} วัน ผลการสุ่มแก้ไขไม่ได้</p>
         </>
       }
       confirmLabel={redraw ? "สุ่มแทน" : "สุ่มเลย"}

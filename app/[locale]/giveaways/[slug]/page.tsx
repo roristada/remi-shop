@@ -113,7 +113,7 @@ export default async function GiveawayPage({ params }: PageProps<"/[locale]/give
               </p>
             ) : null)}
 
-          <p className="text-xs text-muted-foreground">{t("rules")}</p>
+          <p className="text-xs text-muted-foreground">{t("rules", { days: g.claimDays })}</p>
         </div>
       </div>
 

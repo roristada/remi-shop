@@ -177,6 +177,7 @@ export async function getPublicGiveaway(slug: string, locale: string, userId: st
       endsAt: true,
       isPublished: true,
       drawnAt: true,
+      claimDays: true,
       _count: { select: { entries: true } },
       prizes: {
         orderBy: { sortOrder: "asc" },
@@ -249,6 +250,7 @@ export async function getPublicGiveaway(slug: string, locale: string, userId: st
     startsAt: g.startsAt,
     endsAt: g.endsAt,
     phase: giveawayPhase(g, now),
+    claimDays: g.claimDays,
     entries: g._count.entries,
     prizes,
     winners,

@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CLAIM_DAYS,
   claimDeadline,
   entrantName,
   giveawayPhase,
@@ -24,8 +23,8 @@ test("giveawayPhase follows publish state, window and draw", () => {
   assert.equal(giveawayPhase({ ...g, drawnAt: endsAt }, endsAt), "DRAWN");
 });
 
-test("claimDeadline is CLAIM_DAYS after the draw", () => {
-  assert.equal(claimDeadline(endsAt).getTime() - endsAt.getTime(), CLAIM_DAYS * 24 * 60 * 60 * 1000);
+test("claimDeadline is the giveaway's claim days after the draw", () => {
+  assert.equal(claimDeadline(endsAt, 3).getTime() - endsAt.getTime(), 3 * 24 * 60 * 60 * 1000);
 });
 
 test("winnerState: claimed, forfeited, expired at the deadline, else pending", () => {
