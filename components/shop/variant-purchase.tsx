@@ -13,6 +13,8 @@ import { DeadlineNotice } from "./deadline-notice";
 import { PreviewImage } from "@/components/shared/preview-image";
 import { useSelectedVariant } from "./selected-variant";
 import { defaultVariantId } from "@/lib/cart/selection";
+import { isSoldOut } from "@/lib/products/stock";
+import { GiftPurchaseButton, type GiftOffer } from "@/components/gifts/gift-purchase-button";
 
 type Props = {
   productId: string;
@@ -25,13 +27,14 @@ type Props = {
   /** Option id → picture URL. */
   images: Record<string, string>;
   emailDelivery?: boolean;
+  gift?: GiftOffer | null;
 };
 
 /**
  * Pick one variant, then add it. Each variant is its own cart line, so buying two means adding
  * them one at a time. Choosing only changes what is shown; the server re-checks on add.
  */
-export function VariantPurchase({ productId, productSlug, options, serverNow, saleEndAt, images, emailDelivery = false }: Props) {
+export function VariantPurchase({ productId, productSlug, options, serverNow, saleEndAt, images, emailDelivery = false, gift = null }: Props) {
   const t = useTranslations("shop.product");
   const tBadge = useTranslations("shop.badge");
   const number = intlLocale(useLocale()).number;
@@ -115,6 +118,16 @@ export function VariantPurchase({ productId, productSlug, options, serverNow, sa
         initialState={selected.state}
         emailDelivery={emailDelivery}
       />
+      {gift && !isSoldOut(selected.stock) && selected.price.finalPrice > 0 && (
+        <GiftPurchaseButton
+          key={`gift-${selected.variantId}`}
+          offer={gift}
+          productId={productId}
+          productSlug={productSlug}
+          variantId={selected.variantId}
+          price={selected.price.finalPrice}
+        />
+      )}
     </div>
   );
 }

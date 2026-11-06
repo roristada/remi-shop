@@ -67,7 +67,7 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
     email,
     password,
     options: {
-      emailRedirectTo: confirmUrl(`/${locale}/account?notice=verified`),
+      emailRedirectTo: confirmUrl(safeNextPath(field(formData, "next"), `/${locale}/account?notice=verified`)),
       data: displayName ? { display_name: displayName } : undefined,
     },
   });

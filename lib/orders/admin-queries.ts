@@ -48,6 +48,7 @@ const ORDER_ROW_SELECT = {
   id: true,
   orderNumber: true,
   kind: true,
+  isGiftDelivery: true,
   status: true,
   total: true,
   createdAt: true,

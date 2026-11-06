@@ -1,4 +1,5 @@
 import "server-only";
+import { salesOrderWhere } from "@/lib/orders/sales";
 import { prisma } from "@/lib/prisma/client";
 import { toHundredths } from "@/lib/pricing/calculate";
 import { aggregateProfit, type ProfitLine } from "@/lib/costs/profit";
@@ -8,6 +9,8 @@ export const PROFIT_LINE_LIMIT = 20_000;
 export const PROFIT_ORDERS_PAGE_SIZE = 20;
 
 const paidIn = (from: Date, to: Date) => ({ status: "COMPLETED" as const, paidAt: { gte: from, lte: to } });
+/** Paid sales in the period: product and gift orders, without a gift recipient's 0-baht order. */
+const paidSales = (from: Date, to: Date) => ({ ...paidIn(from, to), ...salesOrderWhere });
 
 /**
  * Sales, cost and profit of completed product orders paid in [from, to], by brand and product.
@@ -17,7 +20,7 @@ export async function getProfitSummary(from: Date, to: Date) {
   const paid = paidIn(from, to);
   const [items, license, orderCount] = await Promise.all([
     prisma.orderItem.findMany({
-      where: { order: { ...paid, kind: "PRODUCT" } },
+      where: { order: { ...paid, ...salesOrderWhere } },
       take: PROFIT_LINE_LIMIT,
       select: {
         orderId: true,
@@ -29,7 +32,7 @@ export async function getProfitSummary(from: Date, to: Date) {
       },
     }),
     prisma.order.aggregate({ where: { ...paid, kind: "LICENSE" }, _sum: { total: true }, _count: true }),
-    prisma.order.count({ where: { ...paid, kind: "PRODUCT" } }),
+    prisma.order.count({ where: { ...paid, ...salesOrderWhere } }),
   ]);
 
   const lines: ProfitLine[] = items.map((i) => ({
@@ -54,12 +57,12 @@ export async function getProfitSummary(from: Date, to: Date) {
 
 /** Paid product orders in the period (the page header's count on tabs that skip the summary). */
 export function countPaidProductOrders(from: Date, to: Date) {
-  return prisma.order.count({ where: { ...paidIn(from, to), kind: "PRODUCT" } });
+  return prisma.order.count({ where: paidSales(from, to) });
 }
 
 /** One page of paid product orders, newest first, each with its lines and totals (satang). */
 export async function listProfitOrders(from: Date, to: Date, page: number) {
-  const where = { ...paidIn(from, to), kind: "PRODUCT" as const };
+  const where = paidSales(from, to);
   const [total, orders] = await Promise.all([
     prisma.order.count({ where }),
     prisma.order.findMany({

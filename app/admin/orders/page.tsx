@@ -218,6 +218,12 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
                         {o.kind === "LICENSE" && (
                           <Badge className="shrink-0 bg-secondary text-secondary-foreground">License</Badge>
                         )}
+                        {o.kind === "GIFT" && (
+                          <Badge className="shrink-0 bg-secondary text-secondary-foreground">ซื้อเป็นของขวัญ</Badge>
+                        )}
+                        {o.isGiftDelivery && (
+                          <Badge className="shrink-0 bg-secondary text-secondary-foreground">รับของขวัญ</Badge>
+                        )}
                         <span className="truncate" title={lines[0]?.name}>
                           {lines[0]?.name ?? "—"}
                         </span>

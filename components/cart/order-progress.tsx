@@ -24,10 +24,13 @@ function currentStep(status: OrderStatus): number | null {
 export async function OrderProgress({
   status,
   isLicense = false,
+  isGift = false,
   emailOnly = false,
 }: {
   status: OrderStatus;
   isLicense?: boolean;
+  /** The last step is the claim link being ready, not a download. */
+  isGift?: boolean;
   /** Nothing to download yet: the last step is the store emailing the files. */
   emailOnly?: boolean;
 }) {
@@ -62,7 +65,7 @@ export async function OrderProgress({
                 {done ? <Check className="size-3.5" /> : i + 1}
               </span>
               <span className={cn(active ? "font-semibold" : "text-muted-foreground")}>
-                {t(key !== "progressDownload" ? key : isLicense ? "progressLicense" : emailOnly ? "progressEmail" : key)}
+                {t(key !== "progressDownload" ? key : isLicense ? "progressLicense" : isGift ? "progressGift" : emailOnly ? "progressEmail" : key)}
                 <span className="sr-only"> {done ? t("progressDone") : active ? t("progressCurrent") : ""}</span>
               </span>
             </li>

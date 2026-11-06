@@ -89,7 +89,8 @@
     "items": "{count, plural, one {# item} other {# items}}",
     "total": "Total",
     "view": "View details",
-    "license": "Commercial license"
+    "license": "Commercial license",
+    "gift": "Gift"
   },
   "order": {
     "back": "All orders",
@@ -146,7 +147,12 @@
       "ERROR": "Something went wrong. Please try again"
     },
     "toReview": "{count, plural, one {# item} other {# items}} waiting for your review",
-    "toReviewHint": "Rate until {date} — just tap the stars, no text needed"
+    "toReviewHint": "Rate until {date} — just tap the stars, no text needed",
+    "giftCompletedNotice": "Payment complete. Send the claim link to the recipient below. The buyer does not get download access to this product.",
+    "giftFrom": "A gift from {name}",
+    "rejectedGiftAgain": "The slip was rejected, so this order is closed. You can buy the gift again from the product page.",
+    "viewProduct": "Go to product",
+    "progressGift": "Send gift"
   },
   "slip": {
     "title": "Attach your transfer slip",
@@ -181,6 +187,7 @@
       "signature_mismatch": "This file is not a valid image.",
       "unreadable": "This image couldn't be read. Save it to your device (or take a screenshot of the slip) and choose it again."
     },
-    "reviewBodyLicense": "The store is checking your payment. Your commercial license becomes active as soon as it is confirmed."
+    "reviewBodyLicense": "The store is checking your payment. Your commercial license becomes active as soon as it is confirmed.",
+    "reviewBodyGift": "The store is checking your slip. The gift's claim link will be ready once it is approved."
   }
 }

@@ -1,0 +1,91 @@
+{
+  "buy": {
+    "button": "Buy as a gift",
+    "title": "Buy as a gift",
+    "description": "The recipient gets the download access. This purchase gives you none.",
+    "senderName": "Your name",
+    "senderNameHint": "The recipient will see this name",
+    "message": "Message to the recipient (optional)",
+    "recipientEmail": "Recipient's email (optional)",
+    "recipientEmailHint": "If you fill this in, the store emails them the link once paid. If not, you get a link to pass on yourself.",
+    "linkHint": "Once paid, you get a link to pass on to the recipient.",
+    "total": "Total",
+    "submit": "Continue to payment",
+    "errors": {
+      "LOGIN_REQUIRED": "Please log in first",
+      "INVALID": "Please check the details and try again",
+      "UNAVAILABLE": "This product is not on sale right now",
+      "SOLD_OUT": "This product is sold out",
+      "NOT_GIFTABLE": "This product cannot be bought as a gift",
+      "PRICE_CHANGED": "The price has changed. Please refresh and try again",
+      "ERROR": "Something went wrong. Please try again"
+    }
+  },
+  "claim": {
+    "metaTitle": "Claim your gift",
+    "title": "{name} sent you a gift",
+    "fromMessage": "Message from the sender",
+    "button": "Claim gift",
+    "guestHint": "Log in or sign up to claim your gift",
+    "login": "Log in",
+    "register": "Sign up",
+    "invalidTitle": "This link doesn't work",
+    "invalidBody": "It may have been replaced, or it is incorrect. Please contact the sender.",
+    "openDownloads": "Go to downloads",
+    "openOrder": "View order",
+    "blocks": {
+      "GONE": "This link no longer works",
+      "CLAIMED": "This gift has already been claimed",
+      "CLAIMED_BY_YOU": "You have already claimed this gift",
+      "SENDER": "This link is for the recipient. Please pass it on to your friend.",
+      "EMAIL_UNVERIFIED": "Please verify your account's email before claiming",
+      "OWNED": "This account already has this product, so it can't claim it again. Let the sender know so they can pass it to someone else.",
+      "IN_ORDER": "This account has this product in an unfinished order. Cancel that order first to claim the gift."
+    },
+    "errors": {
+      "NOT_FOUND": "This link doesn't work",
+      "LOGIN_REQUIRED": "Please log in first",
+      "ERROR": "Couldn't claim the gift. Please try again"
+    }
+  },
+  "sent": {
+    "metaTitle": "Gifts sent",
+    "title": "Gifts sent",
+    "empty": "No gifts sent yet",
+    "emptyHint": "Choose \"Buy as a gift\" on a product page to send one",
+    "viewOrder": "Order {orderNumber}",
+    "status": {
+      "UNPAID": "Awaiting payment",
+      "WAITING_CLAIM": "Waiting for recipient",
+      "CLAIMED": "Claimed",
+      "ENDED": "Closed"
+    },
+    "claimedAt": "Claimed on {date}",
+    "link": "Claim link",
+    "linkHint": "Send this link to the recipient. Your own account can't claim with it.",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "rotate": "Create new link",
+    "rotateTitle": "Create a new link?",
+    "rotateBody": "The current link stops working right away. Use this if it went to the wrong person or leaked.",
+    "rotated": "New link created",
+    "cancel": "Cancel",
+    "email": "Recipient's email",
+    "emailSent": "Link sent",
+    "emailPending": "The link will be sent once paid",
+    "emailFailed": "Not sent yet. Please try again",
+    "resend": "Send again",
+    "editEmail": "Change email",
+    "addEmail": "Send by email",
+    "save": "Save and send",
+    "useLink": "Use a link instead",
+    "useLinkHint": "A link already emailed will stop working.",
+    "saved": "Saved",
+    "errors": {
+      "NOT_ALLOWED": "This gift can no longer be changed",
+      "RESEND_LIMIT": "Too many sends. Please wait a moment or use a link instead",
+      "SEND_FAILED": "Couldn't send the email. Please check the address and try again",
+      "INVALID_EMAIL": "Invalid email"
+    }
+  }
+}

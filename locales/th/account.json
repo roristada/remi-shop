@@ -7,7 +7,8 @@
     "orders": "คำสั่งซื้อ",
     "downloads": "ดาวน์โหลด",
     "wishlist": "รายการโปรด",
-    "licenses": "License ของฉัน"
+    "licenses": "License ของฉัน",
+    "gifts": "ของขวัญที่ส่ง"
   },
   "overview": {
     "ordersDesc": "ดูประวัติและสถานะคำสั่งซื้อ",

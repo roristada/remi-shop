@@ -22,6 +22,8 @@ export async function getOrderForUser(userId: string, orderNumber: string, now: 
       createdAt: true,
       cancelledAt: true,
       paidAt: true,
+      // Set on the order a gift's recipient got: who it is from.
+      giftDelivery: { select: { senderName: true, message: true } },
       // Latest slip only: its state and reject reason drive the payment panel.
       payments: {
         orderBy: { createdAt: "desc" },

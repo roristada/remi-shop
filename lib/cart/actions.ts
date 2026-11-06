@@ -74,7 +74,7 @@ async function addAddonLines(userId: string, cartId: string, productId: string, 
   const [ownership, ownsMain] = await Promise.all([
     getOwnership(userId, products.map((p) => p.id), now),
     // Without the main product in the cart, add-on-only products need the customer to own it.
-    linkToMain ? true : prisma.orderItem.count({ where: { productId, order: { userId, status: "COMPLETED" } } }).then((n) => n > 0),
+    linkToMain ? true : prisma.orderItem.count({ where: { productId, order: { userId, status: "COMPLETED", kind: "PRODUCT" } } }).then((n) => n > 0),
   ]);
   const buyable = products.filter(
     (p) => (ownsMain || !p.addonOnly) && evaluateLine(toCheckoutProduct(p, null), ownership, now).problem === null,

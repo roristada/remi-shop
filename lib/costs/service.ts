@@ -1,4 +1,5 @@
 import "server-only";
+import { salesOrderWhere } from "@/lib/orders/sales";
 import { prisma } from "@/lib/prisma/client";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { fromHundredths } from "@/lib/pricing/calculate";
@@ -148,7 +149,7 @@ export async function syncCostSheet(): Promise<{ ok: true; report: CostSyncRepor
 /** Completed product lines with no cost yet get one from the current sheet (dated by payment time). */
 async function backfillMissingCosts(): Promise<number> {
   const orders = await prisma.order.findMany({
-    where: { status: "COMPLETED", kind: "PRODUCT", items: { some: { cost: null } } },
+    where: { status: "COMPLETED", ...salesOrderWhere, items: { some: { cost: null } } },
     orderBy: { paidAt: "desc" },
     take: BACKFILL_LIMIT,
     select: { id: true, paidAt: true, createdAt: true },

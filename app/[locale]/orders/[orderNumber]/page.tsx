@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PreviewImage } from "@/components/shared/preview-image";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Clock3, Download, ExternalLink, Mail, Star } from "lucide-react";
+import { Clock3, Download, ExternalLink, Gift, Mail, Star } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { intlLocale, localized } from "@/i18n/localize";
 import { requireUser } from "@/lib/auth/guards";
@@ -32,6 +32,9 @@ import { BackLink } from "@/components/shared/back-link";
 import { getOrderReviewStates } from "@/lib/reviews/queries";
 import { OrderReviewButton, ReviewPrompt, type OrderReviewItem } from "@/components/reviews/order-review-actions";
 import { lineKey } from "@/lib/orders/rules";
+import { getSentGiftForOrder } from "@/lib/gifts/queries";
+import { SentGiftCard } from "@/components/gifts/sent-gift-card";
+import { Button } from "@/components/ui/button";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/orders/[orderNumber]">): Promise<Metadata> {
   const { locale, orderNumber } = await params;
@@ -56,7 +59,9 @@ export default async function OrderPage({ params }: PageProps<"/[locale]/orders/
   const fmt = intlLocale(locale);
   const money = (v: CustomerOrder["total"]) => formatTHB(toHundredths(v), fmt.number);
   const canPay = canUploadSlip(order, now);
-  const rejectedProduct = order.status === "PAYMENT_REJECTED" && order.kind === "PRODUCT";
+  const isGift = order.kind === "GIFT";
+  const rejectedProduct = order.status === "PAYMENT_REJECTED" && (order.kind === "PRODUCT" || isGift);
+  const sentGift = isGift ? await getSentGiftForOrder(user.id, order.id, locale) : null;
   const showPanel = canPay || order.status === "WAITING_REVIEW" || rejectedProduct;
   const discount = toHundredths(order.discount);
   // Files are listed only once payment is approved; each link is re-authorized by /api/download.
@@ -127,8 +132,18 @@ export default async function OrderPage({ params }: PageProps<"/[locale]/orders/
           </span>
         </a>
       )}
-      <OrderProgress status={order.status} isLicense={order.kind === "LICENSE"} emailOnly={delivery === "email"} />
+      <OrderProgress status={order.status} isLicense={order.kind === "LICENSE"} isGift={isGift} emailOnly={delivery === "email"} />
       <StatusNotice order={order} t={t} delivery={delivery} />
+      {sentGift && order.status !== "CANCELLED" && order.status !== "PAYMENT_REJECTED" && <SentGiftCard gift={sentGift} />}
+      {order.giftDelivery && (
+        <div className="flex gap-3 rounded-2xl bg-secondary/60 px-4 py-3 text-sm">
+          <Gift className="mt-0.5 size-5 shrink-0 text-brand-strong" aria-hidden />
+          <div className="min-w-0 space-y-1">
+            <p className="font-semibold break-words">{t("order.giftFrom", { name: order.giftDelivery.senderName })}</p>
+            {order.giftDelivery.message && <p className="break-words whitespace-pre-line">{order.giftDelivery.message}</p>}
+          </div>
+        </div>
+      )}
 
       <div className={showPanel ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]" : "grid gap-8"}>
         <section aria-labelledby="items-heading" className="space-y-4">
@@ -155,11 +170,13 @@ export default async function OrderPage({ params }: PageProps<"/[locale]/orders/
                   return (
                     <li key={item.id} className="space-y-3 px-4 py-3.5 sm:px-5">
                       <div className="flex items-center gap-3">
-                        <BulkSelectCheckbox
-                          id={item.id}
-                          label={tDownloads("bulk.selectProduct", { name })}
-                          disabled={(bulkFiles.get(item.id) ?? []).length === 0}
-                        />
+                        {!isGift && (
+                          <BulkSelectCheckbox
+                            id={item.id}
+                            label={tDownloads("bulk.selectProduct", { name })}
+                            disabled={(bulkFiles.get(item.id) ?? []).length === 0}
+                          />
+                        )}
                         <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-secondary/60">
                           {image && (
                             <PreviewImage
@@ -176,7 +193,7 @@ export default async function OrderPage({ params }: PageProps<"/[locale]/orders/
                             {name}
                           </Link>
                           {variantName && <p className="text-sm text-muted-foreground">{variantName}</p>}
-                          {!itemHasFiles.get(item.id) && (
+                          {!isGift && !itemHasFiles.get(item.id) && (
                             <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs">
                               <Mail className="size-3.5" aria-hidden /> {t("order.itemNoFiles")}
                             </p>
@@ -275,6 +292,7 @@ function StatusNotice({ order, t, delivery }: { order: CustomerOrder; t: T; deli
     text = expired ? t("order.expiredNotice") : t("order.cancelledNotice");
   } else if (order.status === "COMPLETED") {
     if (order.kind === "LICENSE") text = t("order.licenseCompletedNotice");
+    else if (order.kind === "GIFT") text = t("order.giftCompletedNotice");
     // No file to download yet: the store delivers it by email.
     else if (delivery === "download") text = t("order.completedNotice");
     else text = delivery === "mixed" ? t("order.completedMixedNotice") : t("order.noFilesNotice");
@@ -301,8 +319,21 @@ async function RejectedPanel({ order }: { order: CustomerOrder }) {
         <p className="font-semibold text-destructive">{tSlip("rejectedTitle")}</p>
         {rejected?.rejectReason && <p>{tSlip("rejectedReason", { reason: rejected.rejectReason })}</p>}
       </div>
-      <p className="text-sm text-foreground/75">{t("rejectedOrderAgain")}</p>
-      <ReorderButton orderNumber={order.orderNumber} />
+      {order.kind === "GIFT" ? (
+        <>
+          <p className="text-sm text-foreground/75">{t("rejectedGiftAgain")}</p>
+          {order.items[0] && (
+            <Button asChild className="w-full rounded-full">
+              <Link href={`/product/${order.items[0].product.slug}`}>{t("viewProduct")}</Link>
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-foreground/75">{t("rejectedOrderAgain")}</p>
+          <ReorderButton orderNumber={order.orderNumber} />
+        </>
+      )}
     </aside>
   );
 }
@@ -498,7 +529,9 @@ async function ReviewPanel({ order, locale, delivery }: { order: CustomerOrder; 
           <p className="text-sm text-foreground/70">
             {order.kind === "LICENSE"
               ? t("reviewBodyLicense")
-              : delivery === "email"
+              : order.kind === "GIFT"
+                ? t("reviewBodyGift")
+                : delivery === "email"
                 ? t("reviewBodyEmail")
                 : delivery === "mixed"
                   ? t("reviewBodyMixed")

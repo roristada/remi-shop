@@ -7,7 +7,8 @@
     "orders": "Orders",
     "downloads": "Downloads",
     "wishlist": "Wishlist",
-    "licenses": "My licenses"
+    "licenses": "My licenses",
+    "gifts": "Gifts sent"
   },
   "overview": {
     "ordersDesc": "View order history and status",

@@ -9,6 +9,7 @@ import { idSchema } from "@/lib/validation/product";
 import { notifyUser } from "@/lib/notifications/service";
 import { approvePaymentTx, StaleReview } from "@/lib/payments/approval";
 import { autoCheckSlip } from "@/lib/payments/auto-check";
+import { sendGiftEmailForPayment } from "@/lib/gifts/service";
 import { checkSlipOkQuota, isSlipOkConfigured } from "@/lib/payments/slipok";
 import { RETRYABLE_RESULTS } from "@/lib/payments/slip-check";
 import { uploadRequestSchema } from "@/lib/validation/product";
@@ -40,6 +41,7 @@ export async function approvePayment(paymentId: string): Promise<ActionResult> {
   }
 
   console.info("Payment approved", { paymentId, adminId: admin.id });
+  await sendGiftEmailForPayment(paymentId);
   revalidatePayments();
   return ok(undefined, "อนุมัติการชำระเงินแล้ว");
 }
@@ -113,7 +115,7 @@ export async function requestNewSlip(paymentId: string, reasonInput: string): Pr
         data: { status: "REJECTED", reviewedById: admin.id, reviewedAt: now, rejectReason: reason, transRef: null },
       });
       const order = await tx.order.updateMany({
-        where: { id: payment.orderId, status: "WAITING_REVIEW", kind: "PRODUCT" },
+        where: { id: payment.orderId, status: "WAITING_REVIEW", kind: { in: ["PRODUCT", "GIFT"] } },
         data: { status: "PENDING_PAYMENT", paymentStatus: null, expiresAt: slipResubmitDeadline(now) },
       });
       if (updated.count !== 1 || order.count !== 1) throw new StaleReview();

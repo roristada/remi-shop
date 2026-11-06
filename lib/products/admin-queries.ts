@@ -122,7 +122,7 @@ export function listCategoryOptions() {
 
 /** Customers who completed a purchase of this product (affected by file changes). */
 export function countProductBuyers(productId: string) {
-  return prisma.orderItem.count({ where: { productId, order: { status: "COMPLETED" } } });
+  return prisma.orderItem.count({ where: { productId, order: { status: "COMPLETED", isGiftDelivery: false } } });
 }
 
 export function listAdminCategories() {

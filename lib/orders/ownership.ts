@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma/client";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { lineKey, type OwnershipContext } from "@/lib/orders/rules";
-import { stockTakingOrderWhere } from "@/lib/products/stock";
+import { lineHoldingOrderWhere } from "@/lib/products/stock";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -29,8 +29,9 @@ export async function getOwnership(
     where: {
       productId: { in: productIds },
       // A rejected slip ends the order, so its products are free to order again; a slip that
-      // was uploaded keeps the order open even past the unpaid deadline.
-      order: { userId, ...stockTakingOrderWhere(now) },
+      // was uploaded keeps the order open even past the unpaid deadline. PRODUCT only: a gift the
+      // customer bought for someone else is not theirs, while one they received is.
+      order: { userId, kind: "PRODUCT", ...lineHoldingOrderWhere(now) },
     },
     select: { productId: true, variantId: true, order: { select: { status: true } } },
   });

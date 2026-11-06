@@ -242,7 +242,9 @@ function PaymentCard({ payment: p, tab }: { payment: ReviewPayment; tab: Payment
                   ยืนยันว่าได้รับเงิน {formatTHB(orderTotal)} แล้ว{" "}
                   {p.order.kind === "LICENSE"
                     ? "สิทธิ์เชิงพาณิชย์จะมีผลทันทีหลังอนุมัติ"
-                    : "ลูกค้าจะดาวน์โหลดไฟล์ได้ทันทีหลังอนุมัติ"}
+                    : p.order.kind === "GIFT"
+                      ? "ลิงก์รับของขวัญจะพร้อมส่งให้ผู้รับทันทีหลังอนุมัติ"
+                      : "ลูกค้าจะดาวน์โหลดไฟล์ได้ทันทีหลังอนุมัติ"}
                 </p>
               }
               rejectTitle={`ปฏิเสธสลิป ${p.order.orderNumber}`}
@@ -253,7 +255,7 @@ function PaymentCard({ payment: p, tab }: { payment: ReviewPayment; tab: Payment
               }
               rejectLabel="ปฏิเสธสลิป"
               sendBack={
-                p.order.kind === "PRODUCT"
+                p.order.kind !== "LICENSE"
                   ? { action: requestNewSlip.bind(null, p.id), label: "ขอสลิปใหม่" }
                   : undefined
               }

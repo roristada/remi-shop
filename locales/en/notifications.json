@@ -22,6 +22,7 @@
     "PRODUCT_FILES_UPDATED": "{product} has updated files, ready to download",
     "LICENSE_CHANGES_REQUESTED": "The store needs more details or proposed a new price for your license request for {product}",
     "GIVEAWAY_WON": "Congratulations! You won {product} in a giveaway. Claim it on the giveaway page before the deadline",
-    "ADMIN_LICENSE_RESPONDED": "Customer replied on a license request: {product}"
+    "ADMIN_LICENSE_RESPONDED": "Customer replied on a license request: {product}",
+    "GIFT_CLAIMED": "Someone claimed the {product} you sent as a gift"
   }
 }

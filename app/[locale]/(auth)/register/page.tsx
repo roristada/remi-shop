@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeNextPath } from "@/lib/auth/redirect";
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -12,10 +13,12 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/register
   return { title: t("title"), robots: { index: false } };
 }
 
-export default async function RegisterPage({ params }: PageProps<"/[locale]/register">) {
+export default async function RegisterPage({ params, searchParams }: PageProps<"/[locale]/register">) {
   const { locale } = await params;
   setRequestLocale(locale);
-  if (await getCurrentUser()) redirect(`/${locale}/account`);
+  const nextParam = (await searchParams).next;
+  const next = typeof nextParam === "string" ? safeNextPath(nextParam, "") : "";
+  if (await getCurrentUser()) redirect(next || `/${locale}/account`);
 
   const t = await getTranslations("auth.register");
   return (
@@ -25,13 +28,13 @@ export default async function RegisterPage({ params }: PageProps<"/[locale]/regi
       footer={
         <>
           {t("hasAccount")}{" "}
-          <Link href="/login" className="font-medium text-brand-strong hover:underline">
+          <Link href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="font-medium text-brand-strong hover:underline">
             {t("toLogin")}
           </Link>
         </>
       }
     >
-      <RegisterForm />
+      <RegisterForm next={next || undefined} />
     </AuthCard>
   );
 }

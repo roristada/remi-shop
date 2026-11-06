@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { previewImageSrc, previewImageUrl } from "@/lib/storage/public-url";
 import { ProductGallery } from "@/components/shop/product-gallery";
 import { PurchasePanel } from "@/components/shop/purchase-panel";
+import { isGiftEmailEnabled, isGiftEnabled } from "@/lib/gifts/service";
 import { SelectedVariantProvider, VariantFileList } from "@/components/shop/selected-variant";
 import { defaultVariantId } from "@/lib/cart/selection";
 import { ProductGrid } from "@/components/shop/product-grid";
@@ -272,6 +273,7 @@ export default async function ProductPage({ params }: PageProps<"/[locale]/produ
                   emailDelivery={!latest || latest.files.length === 0}
                   waitlisted={waitlisted}
                   waitlistCount={waitlistCount}
+                  gift={isGiftEnabled() ? { emailEnabled: isGiftEmailEnabled(), signedIn: Boolean(userId) } : null}
                 />
                 <AddonPicker
                   productId={product.id}

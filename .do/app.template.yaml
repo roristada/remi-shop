@@ -50,6 +50,7 @@ services:
       - { key: DIRECT_URL, value: ${DIRECT_URL}, scope: RUN_AND_BUILD_TIME, type: SECRET }
       - { key: RESEND_API_KEY, value: ${RESEND_API_KEY}, scope: RUN_AND_BUILD_TIME, type: SECRET }
       - { key: EMAIL_FROM, value: ${EMAIL_FROM}, scope: RUN_AND_BUILD_TIME, type: GENERAL }
+      - { key: GIFT_TOKEN_SECRET, value: ${GIFT_TOKEN_SECRET}, scope: RUN_AND_BUILD_TIME, type: SECRET }
       - { key: SLIPOK_BRANCH_ID, value: ${SLIPOK_BRANCH_ID}, scope: RUN_AND_BUILD_TIME, type: SECRET }
       - { key: SLIPOK_API_KEY, value: ${SLIPOK_API_KEY}, scope: RUN_AND_BUILD_TIME, type: SECRET }
       - { key: R2_ACCOUNT_ID, value: ${R2_ACCOUNT_ID}, scope: RUN_AND_BUILD_TIME, type: SECRET }

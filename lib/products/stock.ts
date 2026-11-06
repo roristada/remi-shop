@@ -1,12 +1,12 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 /**
- * Orders that hold a unit of stock: completed, under review, or awaiting payment before the
- * deadline (a slip that arrived counts even past it). Expired, cancelled and rejected orders
- * drop out, so their unit is free again with no release step. Same states that block a
- * customer from ordering a product twice (getOwnership).
+ * Order states that hold a line: completed, under review, or awaiting payment before the deadline
+ * (a slip that arrived counts even past it). Expired, cancelled and rejected orders drop out, so
+ * their line is free again with no release step. Blocks a customer from ordering a line twice
+ * (getOwnership).
  */
-export function stockTakingOrderWhere(now: Date): Prisma.OrderWhereInput {
+export function lineHoldingOrderWhere(now: Date): Prisma.OrderWhereInput {
   return {
     OR: [
       { status: { in: ["COMPLETED", "WAITING_REVIEW"] } },
@@ -14,6 +14,14 @@ export function stockTakingOrderWhere(now: Date): Prisma.OrderWhereInput {
       { status: "PENDING_PAYMENT", paymentStatus: { not: null } },
     ],
   };
+}
+
+/**
+ * Orders that hold a unit of stock. A gift takes its unit once, on the buyer's GIFT order, so the
+ * recipient's 0-baht delivery order does not count again.
+ */
+export function stockTakingOrderWhere(now: Date): Prisma.OrderWhereInput {
+  return { ...lineHoldingOrderWhere(now), isGiftDelivery: false };
 }
 
 /**

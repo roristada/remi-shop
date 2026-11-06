@@ -91,9 +91,12 @@ enum SlipCheckResult {
 
 /// PRODUCT = cart checkout (OrderItems grant downloads). LICENSE = payment for an approved
 /// commercial license request; it has no OrderItems, so it never grants file access.
+/// GIFT = a product bought for someone else: it holds the sale (revenue, stock, cost) but grants
+/// the buyer no files. The recipient gets a 0-baht PRODUCT order when they claim it.
 enum OrderKind {
   PRODUCT
   LICENSE
+  GIFT
 }
 
 /// Review state of a commercial license request. Payment state after approval lives on its Order.
@@ -163,6 +166,8 @@ enum NotificationType {
   PRODUCT_AVAILABLE
   /// Drawn as a giveaway winner; must claim before the deadline.
   GIVEAWAY_WON
+  /// Someone claimed a gift this customer bought.
+  GIFT_CLAIMED
 }
 
 // ───────────────────────────── Users ─────────────────────────────
@@ -189,6 +194,7 @@ model Profile {
   notifications    Notification[]
   waitlist         WaitlistEntry[]
   giveawayEntries  GiveawayEntry[]
+  claimedGifts     Gift[]                @relation("GiftRecipient")
 
   @@map("profiles")
 }
@@ -582,6 +588,9 @@ model Order {
   /// Lines without a file are emailed by the store; set when the admin marks them as sent.
   filesEmailedAt DateTime?      @map("files_emailed_at") @db.Timestamptz(6)
   cancelledAt    DateTime?      @map("cancelled_at") @db.Timestamptz(6)
+  /// The 0-baht order a gift recipient gets on claim. It grants files but is not a sale: the
+  /// buyer's GIFT order already counts for revenue, stock, cost and sold count.
+  isGiftDelivery Boolean        @default(false) @map("is_gift_delivery")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -593,6 +602,10 @@ model Order {
   adminNote      OrderAdminNote?
   /// Set when this 0-baht order delivered a giveaway prize.
   giveawayWinner GiveawayWinner?
+  /// Set on a GIFT order: what was bought for whom.
+  gift           Gift?           @relation("GiftPurchase")
+  /// Set on the recipient's 0-baht order.
+  giftDelivery   Gift?           @relation("GiftDelivery")
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt(sort: Desc)])
@@ -1161,6 +1174,39 @@ model GiveawayWinner {
   @@index([giveawayId, drawnAt])
   @@index([prizeId])
   @@map("giveaway_winners")
+}
+
+// ──────────────────────────── Gifts ────────────────────────────
+
+/// One product line bought for someone else (one per GIFT order). The claim link is derived from
+/// id + tokenVersion with a server secret, so it is never stored; bumping the version revokes it.
+/// The link is shown to the buyer only when recipientEmail is null; the buyer can never claim.
+model Gift {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  orderId         String    @unique @map("order_id") @db.Uuid
+  senderName      String    @map("sender_name")
+  message         String?
+  recipientEmail  String?   @map("recipient_email")
+  /// Language of the recipient's email and link.
+  locale          String    @default("th")
+  tokenVersion    Int       @default(1) @map("token_version")
+  /// Last successful send to recipientEmail; null = not sent yet or the last attempt failed.
+  emailSentAt     DateTime? @map("email_sent_at") @db.Timestamptz(6)
+  /// Last attempt, for the resend cooldown.
+  emailAttemptAt  DateTime? @map("email_attempt_at") @db.Timestamptz(6)
+  emailSendCount  Int       @default(0) @map("email_send_count")
+  claimedById     String?   @map("claimed_by") @db.Uuid
+  claimedAt       DateTime? @map("claimed_at") @db.Timestamptz(6)
+  deliveryOrderId String?   @unique @map("delivery_order_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order         Order    @relation("GiftPurchase", fields: [orderId], references: [id], onDelete: Cascade)
+  claimedBy     Profile? @relation("GiftRecipient", fields: [claimedById], references: [id], onDelete: SetNull)
+  deliveryOrder Order?   @relation("GiftDelivery", fields: [deliveryOrderId], references: [id], onDelete: SetNull)
+
+  @@index([claimedById])
+  @@map("gifts")
 }
 
 // ──────────────────────────── Notifications ────────────────────────────

@@ -8,7 +8,8 @@ import { FormMessage, PasswordField, TextField } from "./form-fields";
 import { SubmitButton } from "./submit-button";
 import { VerifyEmailPanel } from "./verify-email-panel";
 
-export function RegisterForm() {
+/** `next`: where the verification email leads, e.g. back to a gift link. */
+export function RegisterForm({ next }: { next?: string }) {
   const t = useTranslations("auth");
   const locale = useLocale();
   const [state, action, pending] = useActionState(register, initialFormState);
@@ -18,6 +19,7 @@ export function RegisterForm() {
   return (
     <form action={action} className="space-y-4" noValidate>
       <input type="hidden" name="locale" value={locale} />
+      {next && <input type="hidden" name="next" value={next} />}
       {state.error && <FormMessage tone="error">{t(`errors.${state.error}`)}</FormMessage>}
 
       <TextField

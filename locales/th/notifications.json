@@ -22,6 +22,7 @@
     "PRODUCT_FILES_UPDATED": "{product} อัปเดตไฟล์แล้ว ดาวน์โหลดได้เลย",
     "LICENSE_CHANGES_REQUESTED": "ร้านขอข้อมูลเพิ่มเติมหรือเสนอราคาใหม่สำหรับคำขอ License ของ {product}",
     "GIVEAWAY_WON": "ยินดีด้วย! คุณได้รับรางวัล {product} จากกิจกรรม กดยืนยันรับรางวัลในหน้ากิจกรรมก่อนหมดเวลา",
-    "ADMIN_LICENSE_RESPONDED": "ลูกค้าตอบกลับคำขอ License: {product}"
+    "ADMIN_LICENSE_RESPONDED": "ลูกค้าตอบกลับคำขอ License: {product}",
+    "GIFT_CLAIMED": "มีคนรับ {product} ที่คุณส่งเป็นของขวัญแล้ว"
   }
 }

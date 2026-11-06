@@ -6,6 +6,8 @@ const serverSchema = z.object({
   DATABASE_URL: z.string().min(1),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
+  // Signs gift claim links (at least 32 characters). Unset = the store does not offer gifts.
+  GIFT_TOKEN_SECRET: z.string().optional(),
   // Automatic slip check. Both unset = every slip is reviewed by hand.
   SLIPOK_BRANCH_ID: z.string().optional(),
   SLIPOK_API_KEY: z.string().optional(),

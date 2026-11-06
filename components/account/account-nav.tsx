@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { BriefcaseBusiness, Download, Heart, LayoutGrid, Receipt, UserRound } from "lucide-react";
+import { BriefcaseBusiness, Download, Gift, Heart, LayoutGrid, Receipt, UserRound } from "lucide-react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/account/profile", key: "profile", icon: UserRound },
   { href: "/orders", key: "orders", icon: Receipt },
   { href: "/account/licenses", key: "licenses", icon: BriefcaseBusiness },
+  { href: "/account/gifts", key: "gifts", icon: Gift },
   { href: "/downloads", key: "downloads", icon: Download },
   { href: "/wishlist", key: "wishlist", icon: Heart },
 ] as const;

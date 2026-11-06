@@ -25,7 +25,7 @@ export async function getAddonOnlyContext(userId: string | null, productIds: str
   if (!userId || mainIds.length === 0) return { mainsByAddon, ownedMainIds: new Set() };
 
   const owned = await db.orderItem.findMany({
-    where: { productId: { in: mainIds }, order: { userId, status: "COMPLETED" } },
+    where: { productId: { in: mainIds }, order: { userId, status: "COMPLETED", kind: "PRODUCT" } },
     distinct: ["productId"],
     select: { productId: true },
   });

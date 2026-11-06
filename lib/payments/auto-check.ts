@@ -1,4 +1,5 @@
 import "server-only";
+import { sendGiftEmailForPayment } from "@/lib/gifts/service";
 import { prisma } from "@/lib/prisma/client";
 import { isUniqueViolation } from "@/lib/prisma/errors";
 import type { SlipCheckResult } from "@/lib/generated/prisma/enums";
@@ -65,6 +66,7 @@ export async function autoCheckSlip(paymentId: string): Promise<boolean> {
   }
 
   console.info("Payment auto-approved", { paymentId });
+  await sendGiftEmailForPayment(paymentId);
   return true;
 }
 

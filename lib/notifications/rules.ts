@@ -73,6 +73,8 @@ export function notificationTarget(
       return params.orderNumber
         ? { path: `/orders/${encodeURIComponent(params.orderNumber)}`, localized: true }
         : { path: "/orders", localized: true };
+    case "GIFT_CLAIMED":
+      return { path: "/account/gifts", localized: true };
     case "PRODUCT_AVAILABLE":
       return params.productSlug
         ? { path: `/product/${encodeURIComponent(params.productSlug)}`, localized: true }

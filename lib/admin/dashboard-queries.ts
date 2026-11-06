@@ -1,4 +1,5 @@
 import "server-only";
+import { salesOrderWhere } from "@/lib/orders/sales";
 import { prisma } from "@/lib/prisma/client";
 import { toHundredths } from "@/lib/pricing/calculate";
 import { stockTakingOrderWhere, toStockInfo } from "@/lib/products/stock";
@@ -18,6 +19,8 @@ export const DASHBOARD_WINDOW_DAYS = 30;
 /** Revenue = COMPLETED orders (slip approved), dated by approval time in [since, until); satang. */
 const paid = (since: Date, until?: Date) => ({
   status: "COMPLETED" as const,
+  // A gift counts once, as the buyer's order; the recipient's 0-baht order is not a sale.
+  isGiftDelivery: false,
   paidAt: { gte: since, ...(until ? { lt: until } : {}) },
 });
 
@@ -27,7 +30,7 @@ async function periodSummary(since: Date, until?: Date) {
   const [agg, buyers, units] = await Promise.all([
     prisma.order.aggregate({ where, _sum: { total: true }, _count: { _all: true } }),
     prisma.order.findMany({ where, distinct: ["userId"], select: { userId: true } }),
-    prisma.orderItem.count({ where: { order: { ...where, kind: "PRODUCT" } } }),
+    prisma.orderItem.count({ where: { order: { ...where, ...salesOrderWhere } } }),
   ]);
   return {
     revenue: agg._sum.total ? toHundredths(agg._sum.total) : 0,
@@ -55,7 +58,7 @@ async function dailySeriesFor(keys: string[]): Promise<DailyPoint[]> {
            sum(total)::text as revenue,
            count(*) as orders
     from orders
-    where status = 'COMPLETED' and paid_at >= ${since} and paid_at < ${until}
+    where status = 'COMPLETED' and not is_gift_delivery and paid_at >= ${since} and paid_at < ${until}
     group by 1`;
   const byDay = new Map(rows.map((r) => [r.day, r]));
   return keys.map((day) => {
@@ -70,7 +73,7 @@ export type RankedRow = { id: string; name: string; revenue: number; units: numb
 async function topProducts(since: Date, take: number, until?: Date): Promise<RankedRow[]> {
   const groups = await prisma.orderItem.groupBy({
     by: ["productId"],
-    where: { order: { ...paid(since, until), kind: "PRODUCT" } },
+    where: { order: { ...paid(since, until), ...salesOrderWhere } },
     _sum: { finalPrice: true },
     _count: { _all: true },
     orderBy: { _sum: { finalPrice: "desc" } },
@@ -97,7 +100,7 @@ async function salesByCategory(since: Date, until: Date = new Date("9999-12-31T0
     join orders o on o.id = oi.order_id
     join products p on p.id = oi.product_id
     join categories c on c.id = p.category_id
-    where o.status = 'COMPLETED' and o.kind = 'PRODUCT' and o.paid_at >= ${since} and o.paid_at < ${until}
+    where o.status = 'COMPLETED' and o.kind in ('PRODUCT', 'GIFT') and not o.is_gift_delivery and o.paid_at >= ${since} and o.paid_at < ${until}
     group by c.id, c.name_th
     order by sum(oi.final_price) desc`;
   return rows.map((r) => ({ id: r.id, name: r.name, revenue: toHundredths(r.revenue), units: Number(r.units) }));
@@ -181,7 +184,7 @@ export async function getYearTotals(year: number): Promise<MonthTotal[]> {
            sum(total)::text as revenue,
            count(*) as orders
     from orders
-    where status = 'COMPLETED' and paid_at >= ${since} and paid_at < ${until}
+    where status = 'COMPLETED' and not is_gift_delivery and paid_at >= ${since} and paid_at < ${until}
     group by 1`;
   const byMonth = new Map(rows.map((r) => [Number(r.month), r]));
   return Array.from({ length: 12 }, (_, i) => {

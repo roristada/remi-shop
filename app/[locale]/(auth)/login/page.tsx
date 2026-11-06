@@ -32,7 +32,7 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/[l
       footer={
         <>
           {t("noAccount")}{" "}
-          <Link href="/register" className="font-medium text-brand-strong hover:underline">
+          <Link href={typeof sp.next === "string" ? `/register?next=${encodeURIComponent(next)}` : "/register"} className="font-medium text-brand-strong hover:underline">
             {t("toRegister")}
           </Link>
         </>

@@ -11,6 +11,8 @@ import { DeadlineNotice } from "./deadline-notice";
 import { VariantPurchase } from "./variant-purchase";
 import { WaitlistButton } from "./waitlist-button";
 import { pickDeadline } from "@/lib/products/deadline";
+import { isSoldOut } from "@/lib/products/stock";
+import { GiftPurchaseButton, type GiftOffer } from "@/components/gifts/gift-purchase-button";
 
 type Props = {
   price: Price;
@@ -29,10 +31,12 @@ type Props = {
   waitlisted?: boolean;
   /** Customers waiting for this product, including this one. */
   waitlistCount?: number;
+  /** Buying it for someone else is offered; null when this store or product does not allow it. */
+  gift?: GiftOffer | null;
 };
 
 /** Price, sale state and the buy action. Every value here is computed server-side. */
-export function PurchasePanel({ price, status, saleStartAt, saleEndAt, now, product, options, variantImages = {}, emailDelivery = false, waitlisted = false, waitlistCount = 0 }: Props) {
+export function PurchasePanel({ price, status, saleStartAt, saleEndAt, now, product, options, variantImages = {}, emailDelivery = false, waitlisted = false, waitlistCount = 0, gift = null }: Props) {
   const t = useTranslations("shop.product");
   const hasVariants = options.length !== 1 || options[0].variantId !== null;
   const single = hasVariants ? null : options[0];
@@ -94,11 +98,17 @@ export function PurchasePanel({ price, status, saleStartAt, saleEndAt, now, prod
           saleEndAt={saleEndAt ? saleEndAt.toISOString() : null}
           images={variantImages}
           emailDelivery={emailDelivery}
+          gift={gift}
         />
       ) : status === "SCHEDULED" ? (
         <WaitlistButton productId={product.id} productSlug={product.slug} initialJoined={waitlisted} initialCount={waitlistCount} />
       ) : purchasable && single && !soldOut ? (
-        <AddToCartButton productId={product.id} productSlug={product.slug} initialState={single.state} emailDelivery={emailDelivery} />
+        <>
+          <AddToCartButton productId={product.id} productSlug={product.slug} initialState={single.state} emailDelivery={emailDelivery} />
+          {gift && !isSoldOut(single.stock) && single.price.finalPrice > 0 && (
+            <GiftPurchaseButton offer={gift} productId={product.id} productSlug={product.slug} variantId={null} price={single.price.finalPrice} />
+          )}
+        </>
       ) : (
         <Button size="lg" className="h-12 w-full rounded-full text-base" disabled>
           <ShoppingBag aria-hidden /> {t("addToCart")}

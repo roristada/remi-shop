@@ -1,4 +1,5 @@
 import "server-only";
+import { salesOrderWhere } from "@/lib/orders/sales";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { pickRandom, RANDOM_BANNER_POOL } from "@/lib/banners/random";
@@ -339,7 +340,7 @@ export async function listTrendingProducts(locale: string, take = 4, now: Date =
   const top = await prisma.orderItem.groupBy({
     by: ["productId"],
     where: {
-      order: { status: "COMPLETED", kind: "PRODUCT", paidAt: { gte: since } },
+      order: { status: "COMPLETED", ...salesOrderWhere, paidAt: { gte: since } },
       product: { AND: [listedProductWhere(now), openNowWhere(now)] },
     },
     _count: { productId: true },

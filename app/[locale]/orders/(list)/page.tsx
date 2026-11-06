@@ -47,7 +47,7 @@ export default async function OrdersPage({ params, searchParams }: PageProps<"/[
                   <p className="font-semibold tabular-nums">{o.orderNumber}</p>
                   <p className="text-sm text-muted-foreground">
                     {formatBangkokDateTime(o.createdAt, fmt.date)},{" "}
-                    {o.kind === "LICENSE" ? t("license") : t("items", { count: o._count.items })}
+                    {o.kind === "LICENSE" ? t("license") : o.kind === "GIFT" ? t("gift") : t("items", { count: o._count.items })}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1.5">
