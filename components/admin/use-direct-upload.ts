@@ -31,11 +31,12 @@ type Confirm = (input: { path: string; fileName: string }) => Promise<ActionResu
 export async function uploadToStorage(
   request: Request,
   file: File,
+  onProgress?: (fraction: number) => void,
 ): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
   const target = await request({ fileName: file.name, size: file.size });
   if (!target.ok) return { ok: false, error: target.error };
 
-  const uploaded = await putSignedUpload(target.data, file, file.type || "application/octet-stream");
+  const uploaded = await putSignedUpload(target.data, file, file.type || "application/octet-stream", undefined, onProgress);
   return uploaded ? { ok: true, path: target.data.path } : { ok: false, error: "อัปโหลดไม่สำเร็จ" };
 }
 

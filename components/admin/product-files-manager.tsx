@@ -8,7 +8,7 @@ import { uploadToStorage } from "@/components/admin/use-direct-upload";
 import { newId, resolveVariantId, useEditorSection, useEditorVariants, type SaveContext } from "@/components/admin/product-editor";
 import { createVersion, discardFileUploads, requestFileUpload, saveVersionFiles } from "@/lib/products/version-actions";
 import { acceptAttribute, checkFileMeta, DIGITAL_FILE_TYPES, FILE_TYPE_ERROR_TH } from "@/lib/storage/file-types";
-import { MAX_PRODUCT_FILE_SIZE } from "@/lib/storage/buckets";
+import { MAX_DIGITAL_FILE_SIZE } from "@/lib/storage/buckets";
 import { cn } from "@/lib/utils";
 
 /** variantId null = every buyer gets the file; set = only buyers of that variant. */
@@ -23,7 +23,8 @@ const FILE_CONTAINER_VERSION = "1.0";
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
 const toRows = (files: ManagedFile[]): FileRow[] =>
@@ -59,7 +60,7 @@ export function ProductFilesManager({
 
   const addFiles = (picked: File[], variantId: string | null) => {
     const accepted = picked.filter((file) => {
-      const error = checkFileMeta(DIGITAL_FILE_TYPES, file.name, file.size, MAX_PRODUCT_FILE_SIZE);
+      const error = checkFileMeta(DIGITAL_FILE_TYPES, file.name, file.size, MAX_DIGITAL_FILE_SIZE);
       if (error) toast.error(`${file.name}: ${FILE_TYPE_ERROR_TH[error]}`);
       return !error;
     });
@@ -83,7 +84,7 @@ export function ProductFilesManager({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        ไฟล์ละไม่เกิน 50 MB · ไม่มีไฟล์ก็เผยแพร่ได้ (ร้านส่งไฟล์ทางอีเมลภายใน 7 วันทำการ) · แก้ไฟล์ได้ทุกเวลา
+        ไฟล์ละไม่เกิน 2 GB · ไม่มีไฟล์ก็เผยแพร่ได้ (ร้านส่งไฟล์ทางอีเมลภายใน 7 วันทำการ) · แก้ไฟล์ได้ทุกเวลา
         ลูกค้าที่ซื้อแล้วจะได้รับแจ้งเตือน
       </p>
       <div className="space-y-3 rounded-2xl border bg-card p-4 shadow-soft">
@@ -131,15 +132,22 @@ async function saveFiles(
   const id = versionId;
 
   const uploads: { path: string; fileName: string; variantId: string | null }[] = [];
-  for (const f of pending) {
-    const stored = await uploadToStorage((input) => requestFileUpload(id, input), f.file!);
-    if (!stored.ok) {
-      await discardFileUploads(id, uploads.map((u) => u.path)).catch(() => undefined);
-      toast.error(`${f.fileName}: ${stored.error}`);
-      return false;
+  const stored = await withUploadGuard(async () => {
+    for (const [i, f] of pending.entries()) {
+      const label = `${pending.length > 1 ? `(${i + 1}/${pending.length}) ` : ""}${f.fileName}`;
+      const result = await uploadToStorage((input) => requestFileUpload(id, input), f.file!, (fraction) =>
+        showUploadProgress(label, fraction),
+      );
+      if (!result.ok) {
+        await discardFileUploads(id, uploads.map((u) => u.path)).catch(() => undefined);
+        toast.error(`${f.fileName}: ${result.error}`);
+        return false;
+      }
+      uploads.push({ path: result.path, fileName: f.fileName, variantId: resolveVariantId(ctx, f.variantId) });
     }
-    uploads.push({ path: stored.path, fileName: f.fileName, variantId: resolveVariantId(ctx, f.variantId) });
-  }
+    return true;
+  });
+  if (!stored) return false;
   const result = await saveVersionFiles(id, { uploads, moves: [], deletes });
   if (!result.ok) {
     toast.error(result.error);
@@ -149,6 +157,33 @@ async function saveFiles(
   // Saved: drop the done changes so a retry does not repeat them.
   setRows(rows.filter((f) => !f.deleted && !f.file));
   return true;
+}
+
+const UPLOAD_TOAST_ID = "product-file-upload";
+let lastShown = "";
+
+/** One progress toast for large files; redrawn only when the whole percent changes. */
+function showUploadProgress(label: string, fraction: number) {
+  const message = `กำลังอัปโหลด ${label} · ${Math.floor(fraction * 100)}%`;
+  if (message === lastShown) return;
+  lastShown = message;
+  toast.loading(message, {
+    id: UPLOAD_TOAST_ID,
+    description: "อย่าปิดหรือออกจากหน้านี้จนกว่าจะเสร็จ",
+  });
+}
+
+/** Warns before leaving the page while files upload (large files take minutes), then clears the toast. */
+async function withUploadGuard<T>(run: () => Promise<T>): Promise<T> {
+  const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+  window.addEventListener("beforeunload", warn);
+  lastShown = "";
+  try {
+    return await run();
+  } finally {
+    window.removeEventListener("beforeunload", warn);
+    toast.dismiss(UPLOAD_TOAST_ID);
+  }
 }
 
 function FileGroup({

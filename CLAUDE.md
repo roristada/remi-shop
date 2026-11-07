@@ -482,10 +482,10 @@ Digital product file:
 Maximum:
 
 ```text
-50 MB per file
+2 GB per file (2,000,000,000 bytes)
 ```
 
-(Raised from 5 MB by client request in UAT round 1. Payment slips, QR and license artwork stay at 5 MB.)
+(Raised from 5 MB in UAT round 1, then 50 MB → 2 GB on 2026-11-08 for larger products. `file_size` is int4, so never go to 2 GiB or above without a BigInt migration. Needs digital files on R2. Product/option images stay at 50 MB; payment slips, QR and license artwork stay at 5 MB.)
 
 Allowed file types depend on the product type, but the application must validate:
 
@@ -555,7 +555,7 @@ A product can have:
 Each product file:
 
 ```text
-<= 50 MB
+<= 2 GB
 ```
 
 ---
