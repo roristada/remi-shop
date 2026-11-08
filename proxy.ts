@@ -15,10 +15,11 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/api/health") return NextResponse.next();
 
   // Supabase out of service (e.g. quota restriction): close the whole site with a notice.
+  // 200, not 503: DigitalOcean's edge swaps any 503 for its own blank 504 error page.
   if (await isUnderMaintenance()) {
     return new NextResponse(maintenanceHtml(parseReopenAt(process.env.MAINTENANCE_REOPEN_AT)), {
-      status: 503,
-      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "3600" },
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
 

@@ -34,7 +34,6 @@ export function maintenanceHtml(reopenAt: Date | null, now: Date = new Date()): 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
 <title>ปิดปรับปรุงชั่วคราว · Temporarily closed</title>
 <style>
   :root { --bg: #FEFEFF; --text: #333333; --muted: #777777; --pink: #F5BFD4; --sky: #DEF1F6; }

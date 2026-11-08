@@ -37,9 +37,10 @@ test("reopenText shows the date until the day has passed", () => {
   assert.match(reopenText(null, new Date()).th, /เร็วๆ นี้/);
 });
 
-test("maintenance page is noindex and shows the reopening day", () => {
+test("maintenance page shows the reopening day and no noindex", () => {
   const html = maintenanceHtml(parseReopenAt("2026-11-13"), new Date("2026-11-08T12:00:00Z"));
-  assert.match(html, /<meta name="robots" content="noindex">/);
+  // Served with 200 on real URLs (the host hides 503s): noindex would drop the home page from search.
+  assert.doesNotMatch(html, /noindex/);
   assert.match(html, /ปิดปรับปรุงชั่วคราว/);
   assert.match(html, /13 November 2026/);
 });
