@@ -16,26 +16,20 @@ import { CategoryIcon } from "@/components/shop/category-icon";
 import { GiveawaySpotlight } from "@/components/giveaways/giveaway-spotlight";
 import { getHomeGiveaway } from "@/lib/giveaways/queries";
 import { activeSeason } from "@/lib/seasonal";
-import { getAnnouncementBar, getRandomBannerSettings, listLiveBanners } from "@/lib/banners/queries";
 import type { BannerTheme } from "@/lib/generated/prisma/enums";
 import { resolveLink } from "@/lib/banners/display";
 import type { FadeDirection } from "@/lib/banners/look";
 import { previewImageUrl } from "@/lib/storage/public-url";
 import {
-  listComingSoonProducts,
-  listLiveHomeSections,
+  getHomeCatalog,
   listRandomBannerProducts,
-  listLimitedTimeProducts,
-  listNewestProducts,
-  listOnSaleProducts,
-  listTrendingProducts,
   TRENDING_WINDOW_DAYS,
-  listShopCategories,
+  type HomeShelfSizes,
   type ProductCardData,
 } from "@/lib/products/storefront-queries";
 
-/** Cards fetched for a sliding shelf; four show at a time on desktop. */
-const RAIL_SIZE = 12;
+/** Cards per shelf; a sliding rail fetches 12 and shows four at a time on desktop. */
+const HOME_SHELF_SIZES: HomeShelfSizes = { newest: 8, rail: 12, onSale: 4 };
 
 const RANDOM_THEMES: BannerTheme[] = ["PINK", "SKY", "LILAC", "MINT", "BUTTER"];
 
@@ -45,20 +39,23 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   await connection(); // Prices and sale state depend on the current time.
   const now = new Date();
   const user = await getCurrentUser();
-  const [t, products, trending, onSale, limitedTime, comingSoon, categories, liveBanners, notice, homeSections, giveaway] = await Promise.all([
+  const [t, catalog, giveaway] = await Promise.all([
     getTranslations("home"),
-    listNewestProducts(locale, 8, now, user?.id ?? null),
-    listTrendingProducts(locale, RAIL_SIZE, now, user?.id ?? null),
-    listOnSaleProducts(locale, 4, now, user?.id ?? null),
-    listLimitedTimeProducts(locale, RAIL_SIZE, now, user?.id ?? null),
-    listComingSoonProducts(locale, RAIL_SIZE, now, user?.id ?? null),
-    listShopCategories(now),
-    listLiveBanners(now),
-    getAnnouncementBar(),
-    listLiveHomeSections(locale, now, user?.id ?? null),
+    getHomeCatalog(locale, HOME_SHELF_SIZES, user?.id ?? null, now),
     getHomeGiveaway(locale, user?.id ?? null, now),
   ]);
-  const randomSettings = await getRandomBannerSettings();
+  const {
+    newest: products,
+    trending,
+    onSale,
+    limitedTime,
+    comingSoon,
+    categories,
+    banners: liveBanners,
+    notice,
+    sections: homeSections,
+    randomSettings,
+  } = catalog;
   // A new pick on every visit (the page is rendered per request).
   const randomProducts = randomSettings.enabled
     ? await listRandomBannerProducts(locale, randomSettings.count, randomSettings.folderId, now)

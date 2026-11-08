@@ -21,6 +21,7 @@ import { previewImageSrc } from "@/lib/storage/public-url";
 import { listActiveSoftwareTags } from "@/lib/software-tags/queries";
 import { ratingAverage } from "@/lib/reviews/rules";
 import { HOME_SECTION_ORDER, liveHomeSectionWhere } from "@/lib/home-sections/queries";
+import { getAnnouncementBar, getRandomBannerSettings, listLiveBanners } from "@/lib/banners/queries";
 import {
   activeDiscountWhere,
   browsableProductWhere,
@@ -430,6 +431,78 @@ export async function listLiveHomeSections(
       items: items[i].map((it) => toCard(it.product, locale, now)),
     }))
     .filter((s) => s.items.length > 0);
+}
+
+/** Home page data may be this stale; admin edits to products, sections and banners expire it at once. */
+const HOME_CACHE_SECONDS = 60;
+
+export type HomeShelfSizes = { newest: number; rail: number; onSale: number };
+
+/**
+ * Everything on the home page that is the same for every visitor, read as a guest (no wishlist).
+ * Shared across requests so a visit costs no database round trips on a cache hit. Prices and
+ * sale states are computed at fill time, so they can lag up to HOME_CACHE_SECONDS behind a sale
+ * or discount boundary on this page only; product pages, cart and checkout always recompute.
+ */
+const cachedHomeCatalog = unstable_cache(
+  async (locale: string, sizes: HomeShelfSizes) => {
+    const now = new Date();
+    const [newest, trending, onSale, limitedTime, comingSoon, sections, categories, banners, notice, randomSettings] =
+      await Promise.all([
+        listNewestProducts(locale, sizes.newest, now),
+        listTrendingProducts(locale, sizes.rail, now),
+        listOnSaleProducts(locale, sizes.onSale, now),
+        listLimitedTimeProducts(locale, sizes.rail, now),
+        listComingSoonProducts(locale, sizes.rail, now),
+        listLiveHomeSections(locale, now),
+        listShopCategories(now),
+        listLiveBanners(now),
+        getAnnouncementBar(),
+        getRandomBannerSettings(),
+      ]);
+    return { newest, trending, onSale, limitedTime, comingSoon, sections, categories, banners, notice, randomSettings };
+  },
+  ["home-catalog"],
+  { tags: [CATALOG_CACHE_TAG], revalidate: HOME_CACHE_SECONDS },
+);
+
+/** A cache hit comes back as JSON: restore the date, this viewer's heart and the render time. */
+function reviveCard(card: ProductCardData, wished: ReadonlySet<string>, now: Date): ProductCardData {
+  const endsAt = card.price.discountEndsAt;
+  return {
+    ...card,
+    price: { ...card.price, discountEndsAt: endsAt === null ? null : new Date(endsAt) },
+    wishlisted: wished.has(card.id),
+    serverNow: now.toISOString(),
+  };
+}
+
+/**
+ * Home page catalog for one viewer: the shared cached data plus, for a signed-in viewer, one
+ * wishlist lookup over the products shown.
+ */
+export async function getHomeCatalog(locale: string, sizes: HomeShelfSizes, userId: string | null, now: Date) {
+  const data = await cachedHomeCatalog(locale, sizes);
+  const shelves = [data.newest, data.trending, data.onSale, data.limitedTime, data.comingSoon, ...data.sections.map((s) => s.items)];
+  let wished: ReadonlySet<string> = new Set();
+  if (userId) {
+    const ids = [...new Set(shelves.flat().map((c) => c.id))];
+    const rows =
+      ids.length > 0
+        ? await prisma.wishlist.findMany({ where: { userId, productId: { in: ids } }, select: { productId: true } })
+        : [];
+    wished = new Set(rows.map((r) => r.productId));
+  }
+  const revive = (cards: ProductCardData[]) => cards.map((c) => reviveCard(c, wished, now));
+  return {
+    ...data,
+    newest: revive(data.newest),
+    trending: revive(data.trending),
+    onSale: revive(data.onSale),
+    limitedTime: revive(data.limitedTime),
+    comingSoon: revive(data.comingSoon),
+    sections: data.sections.map((s) => ({ ...s, items: revive(s.items) })),
+  };
 }
 
 /** Pictures of a product's active options (option id → picture path). */

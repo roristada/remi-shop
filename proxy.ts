@@ -9,6 +9,9 @@ const handleI18n = createIntlMiddleware(routing);
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Host health check: no session refresh, so a poll never reaches Supabase.
+  if (pathname === "/api/health") return NextResponse.next();
+
   if (isProbePath(pathname)) {
     logSecurityEvent("probe path", { path: pathname.slice(0, 200), method: request.method, ...clientMeta(request.headers) });
   }

@@ -11,8 +11,11 @@ import { BUCKETS } from "@/lib/storage/buckets";
 import { checkFileMeta, FILE_TYPE_ERROR_TH, getExtension, IMAGE_FILE_TYPES } from "@/lib/storage/file-types";
 import { createSignedUpload, removeObjects, verifyUploadedObject, type SignedUpload } from "@/lib/storage/product-storage";
 import { isBannerImagePath, newBannerImagePath } from "@/lib/banners/paths";
+import { expireCatalogCache } from "@/lib/products/revalidate";
 
 function revalidateBanners() {
+  // The home page caches banners and store settings with the catalog (getHomeCatalog).
+  expireCatalogCache();
   revalidatePath("/admin/banners");
   revalidatePath("/[locale]", "page");
 }
