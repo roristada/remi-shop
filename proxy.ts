@@ -3,6 +3,8 @@ import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "@/i18n/routing";
 import { updateSession } from "@/lib/supabase/proxy";
 import { clientMeta, isProbePath, logSecurityEvent } from "@/lib/security/log";
+import { isUnderMaintenance } from "@/lib/maintenance/status";
+import { maintenanceHtml, parseReopenAt } from "@/lib/maintenance/page";
 
 const handleI18n = createIntlMiddleware(routing);
 
@@ -11,6 +13,14 @@ export async function proxy(request: NextRequest) {
 
   // Host health check: no session refresh, so a poll never reaches Supabase.
   if (pathname === "/api/health") return NextResponse.next();
+
+  // Supabase out of service (e.g. quota restriction): close the whole site with a notice.
+  if (await isUnderMaintenance()) {
+    return new NextResponse(maintenanceHtml(parseReopenAt(process.env.MAINTENANCE_REOPEN_AT)), {
+      status: 503,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "3600" },
+    });
+  }
 
   if (isProbePath(pathname)) {
     logSecurityEvent("probe path", { path: pathname.slice(0, 200), method: request.method, ...clientMeta(request.headers) });
