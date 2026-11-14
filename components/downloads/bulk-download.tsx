@@ -19,8 +19,11 @@ const BulkSelectionContext = createContext<Selection | null>(null);
 
 // Gap between files: browsers drop downloads started too close together.
 const STAGGER_MS = 800;
-// The signed URL lives for minutes; the frame only has to start the download.
-const FRAME_TTL_MS = 60_000;
+// Frames are never removed on a timer: iOS Safari cancels a download whose frame is removed, so a
+// large file on a slow connection was cut short and saved as a broken file. Only the oldest frames
+// beyond this cap are dropped, long after their downloads have finished.
+const MAX_FRAMES = 30;
+const frames: HTMLIFrameElement[] = [];
 
 type DownloadResponse = { success: true; data: { url: string } } | { success: false; error: { code: string } };
 
@@ -30,7 +33,8 @@ function startDownload(url: string) {
   frame.hidden = true;
   frame.src = url;
   document.body.appendChild(frame);
-  setTimeout(() => frame.remove(), FRAME_TTL_MS);
+  frames.push(frame);
+  while (frames.length > MAX_FRAMES) frames.shift()?.remove();
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
