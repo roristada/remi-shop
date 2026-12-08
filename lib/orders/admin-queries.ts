@@ -17,31 +17,65 @@ function folderWhere(folders: string[]): Prisma.OrderWhereInput {
   return { OR: [{ items: { some: { product } } }, { licenseRequest: { product } }] };
 }
 
-function orderWhere(f: AdminOrderFilters): Prisma.OrderWhereInput {
-  const and: Prisma.OrderWhereInput[] = [];
-  if (f.delivery) and.push({ items: { some: lineWithoutFilesWhere() } });
-  if (f.folders.length > 0) and.push(folderWhere(f.folders));
-  // Under AND so it narrows a picked status list instead of replacing it.
-  if (f.delivery === "emailPending") and.push({ status: "COMPLETED", filesEmailedAt: null });
+/** A paid gift nobody has claimed yet (shown as "รอดำเนินการ"). */
+const unclaimedGiftWhere: Prisma.OrderWhereInput = { kind: "GIFT", status: "COMPLETED", gift: { is: { claimedAt: null } } };
+
+/** Display statuses (see orderDisplayStatus) as a condition: COMPLETED leaves unclaimed gifts out. */
+function statusWhere(statuses: AdminOrderFilters["statuses"]): Prisma.OrderWhereInput {
+  const plain = statuses.filter((s) => s !== "GIFT_UNCLAIMED" && s !== "COMPLETED");
+  const or: Prisma.OrderWhereInput[] = [];
+  if (plain.length > 0) or.push({ status: { in: plain } });
+  if (statuses.includes("COMPLETED")) or.push({ status: "COMPLETED", NOT: unclaimedGiftWhere });
+  if (statuses.includes("GIFT_UNCLAIMED")) or.push(unclaimedGiftWhere);
+  return { OR: or };
+}
+
+/**
+ * Lines the store emails. A gift's files go to whoever claimed it, so its "emailed" mark lives on
+ * the recipient's delivery order; an unclaimed gift has nothing to send yet.
+ */
+function deliveryWhere(delivery: NonNullable<AdminOrderFilters["delivery"]>): Prisma.OrderWhereInput {
+  const lines: Prisma.OrderWhereInput = { items: { some: lineWithoutFilesWhere() } };
+  if (delivery === "email") return { AND: [lines, { kind: { in: ["PRODUCT", "GIFT"] } }] };
+  const sent = delivery === "emailSent" ? { not: null } : null;
   return {
-    ...(f.statuses.length > 0 ? { status: { in: f.statuses } } : {}),
-    ...(f.delivery ? { kind: "PRODUCT" as const } : {}),
-    ...(and.length > 0 ? { AND: and } : {}),
-    ...(f.delivery === "emailSent" ? { filesEmailedAt: { not: null } } : {}),
-    ...(f.from || f.to ? { createdAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lte: f.to } : {}) } } : {}),
-    ...(f.q
-      ? {
-          OR: [
-            { orderNumber: { contains: f.q, mode: "insensitive" } },
-            { user: { email: { contains: f.q, mode: "insensitive" } } },
-            { items: { some: { productNameTHSnapshot: { contains: f.q, mode: "insensitive" } } } },
-            { items: { some: { productNameENSnapshot: { contains: f.q, mode: "insensitive" } } } },
-            { licenseRequest: { productNameTHSnapshot: { contains: f.q, mode: "insensitive" } } },
-            { licenseRequest: { productNameENSnapshot: { contains: f.q, mode: "insensitive" } } },
-          ],
-        }
-      : {}),
+    AND: [
+      lines,
+      {
+        OR: [
+          { kind: "PRODUCT", ...(sent ? {} : { status: "COMPLETED" as const }), filesEmailedAt: sent },
+          { kind: "GIFT", gift: { is: { deliveryOrder: { is: { filesEmailedAt: sent } } } } },
+        ],
+      },
+    ],
   };
+}
+
+function orderWhere(f: AdminOrderFilters): Prisma.OrderWhereInput {
+  // A claimed gift's 0-baht delivery order is shown inside its gift's row, never as a row of its own.
+  const and: Prisma.OrderWhereInput[] = [{ isGiftDelivery: false }];
+  if (f.statuses.length > 0) and.push(statusWhere(f.statuses));
+  if (f.delivery) and.push(deliveryWhere(f.delivery));
+  if (f.folders.length > 0) and.push(folderWhere(f.folders));
+  if (f.from || f.to) and.push({ createdAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lte: f.to } : {}) } });
+  if (f.q) {
+    const q = { contains: f.q, mode: "insensitive" as const };
+    and.push({
+      OR: [
+        { orderNumber: q },
+        { user: { email: q } },
+        { items: { some: { productNameTHSnapshot: q } } },
+        { items: { some: { productNameENSnapshot: q } } },
+        { licenseRequest: { productNameTHSnapshot: q } },
+        { licenseRequest: { productNameENSnapshot: q } },
+        // A gift is found by the address the buyer typed, the account that claimed it, or its delivery order number.
+        { gift: { is: { recipientEmail: q } } },
+        { gift: { is: { claimedBy: { is: { email: q } } } } },
+        { gift: { is: { deliveryOrder: { is: { orderNumber: q } } } } },
+      ],
+    });
+  }
+  return { AND: and };
 }
 
 const ORDER_ROW_SELECT = {
@@ -55,6 +89,17 @@ const ORDER_ROW_SELECT = {
   paidAt: true,
   filesEmailedAt: true,
   user: { select: { email: true, displayName: true } },
+  gift: {
+    select: {
+      senderName: true,
+      message: true,
+      recipientEmail: true,
+      emailSentAt: true,
+      claimedAt: true,
+      claimedBy: { select: { email: true, displayName: true } },
+      deliveryOrder: { select: { id: true, orderNumber: true, filesEmailedAt: true } },
+    },
+  },
   adminNote: { select: { body: true } },
   items: { orderBy: { id: "asc" }, select: { productNameTHSnapshot: true, variantNameTHSnapshot: true, finalPrice: true, cost: true } },
   // LICENSE orders have no items; the request's usage types are what was paid for.

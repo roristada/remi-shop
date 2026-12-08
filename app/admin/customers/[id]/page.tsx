@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Gift } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getCustomer } from "@/lib/admin/customer-queries";
 import { formatBangkokDateTime } from "@/lib/datetime";
 import { formatTHB, toHundredths } from "@/lib/pricing/calculate";
-import { ORDER_STATUS_LABEL_TH } from "@/lib/orders/export";
+import { ORDER_DISPLAY_STATUS_LABEL_TH, orderDisplayStatus } from "@/lib/orders/export";
 import { idSchema } from "@/lib/validation/product";
 import type { LicenseRequestStatus } from "@/lib/generated/prisma/enums";
 import { Badge } from "@/components/ui/badge";
-import { ORDER_STATUS_STYLES } from "@/components/cart/order-status-badge";
+import { ORDER_DISPLAY_STATUS_STYLES } from "@/components/cart/order-status-badge";
 import { cn } from "@/lib/utils";
 
 const LICENSE_STATUS: Record<LicenseRequestStatus, { label: string; className: string }> = {
@@ -91,13 +91,29 @@ export default async function AdminCustomerPage({ params }: PageProps<"/admin/cu
                       <p className="font-medium tabular-nums">{o.orderNumber}</p>
                       <p className="text-xs text-muted-foreground">{formatBangkokDateTime(o.createdAt)}</p>
                     </div>
-                    <p className="min-w-0 flex-1 truncate">
-                      {first}
-                      {o.items.length > 1 && <span className="text-muted-foreground"> และอีก {o.items.length - 1} รายการ</span>}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate">
+                        {first}
+                        {o.items.length > 1 && <span className="text-muted-foreground"> และอีก {o.items.length - 1} รายการ</span>}
+                      </p>
+                      {o.gift && (
+                        <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                          <Gift className="size-3 shrink-0" aria-hidden />
+                          {o.gift.claimedAt ? `ซื้อเป็นของขวัญ · รับโดย ${o.gift.claimedBy?.email ?? "บัญชีที่ถูกลบ"}` : "ซื้อเป็นของขวัญ · ยังไม่มีคนรับ"}
+                        </p>
+                      )}
+                      {o.giftDelivery && (
+                        <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                          <Gift className="size-3 shrink-0" aria-hidden />
+                          ได้รับเป็นของขวัญจาก {o.giftDelivery.order.user.email} · {o.giftDelivery.order.orderNumber}
+                        </p>
+                      )}
+                    </div>
                     <p className="w-24 text-right font-medium tabular-nums">{formatTHB(toHundredths(o.total))}</p>
                     <span className="flex w-28 justify-end">
-                      <Badge className={cn("whitespace-nowrap", ORDER_STATUS_STYLES[o.status])}>{ORDER_STATUS_LABEL_TH[o.status]}</Badge>
+                      <Badge className={cn("whitespace-nowrap", ORDER_DISPLAY_STATUS_STYLES[orderDisplayStatus(o)])}>
+                        {ORDER_DISPLAY_STATUS_LABEL_TH[orderDisplayStatus(o)]}
+                      </Badge>
                     </span>
                   </li>
                 );

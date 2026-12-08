@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { ImageOff, Mail } from "lucide-react";
+import { Gift, ImageOff, Mail } from "lucide-react";
 import { PreviewImage } from "@/components/shared/preview-image";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -35,8 +35,25 @@ export type OrderSummary = {
   discount: string | null;
   total: string;
   note: string | null;
-  /** Paid order with emailed lines: when the admin marked them sent (null = not yet). Absent otherwise. */
-  filesEmail?: { sentAt: string | null };
+  /**
+   * Paid order with emailed lines: when the admin marked them sent (null = not yet). Absent otherwise.
+   * `orderId` is the order the mark is stored on: a gift's is its recipient's delivery order, and
+   * `to` is then the recipient account the files go to.
+   */
+  filesEmail?: { orderId: string; sentAt: string | null; to: string | null };
+  /** The gift this order bought, if it is a gift purchase. */
+  gift?: {
+    /** Payment approved; before that nobody can claim and no link email goes out. */
+    paid: boolean;
+    senderName: string;
+    message: string | null;
+    /** The address the buyer typed for the link (null = the buyer passes the link on). */
+    recipientEmail: string | null;
+    linkEmailedAt: string | null;
+    claimed: { at: string; name: string; email: string | null; deliveryOrderNumber: string | null } | null;
+    /** Some lines are emailed by the store, which can only happen once someone has claimed. */
+    filesWaitForClaim: boolean;
+  };
 };
 
 const OpenSummaryContext = createContext<(() => void) | null>(null);
@@ -99,15 +116,23 @@ function SummaryContent({ summary: s }: { summary: OrderSummary }) {
           <DialogTitle className="text-lg font-semibold tabular-nums">{s.orderNumber}</DialogTitle>
           <Badge className={cn("whitespace-nowrap", s.statusClassName)}>{s.statusLabel}</Badge>
           {s.isLicense && <Badge className="bg-secondary text-secondary-foreground">License</Badge>}
+          {s.gift && (
+            <Badge className="bg-primary/40 text-foreground">
+              <Gift aria-hidden /> ของขวัญ
+            </Badge>
+          )}
         </div>
         <DialogDescription>
           สั่งซื้อ {s.createdAt}
           {s.paidAt && <> · ชำระเงิน {s.paidAt}</>}
         </DialogDescription>
         <p className="text-sm">
+          {s.gift && <span className="text-muted-foreground">ผู้ซื้อ: </span>}
           {s.buyerName} <span className="text-muted-foreground">· {s.buyerEmail}</span>
         </p>
       </DialogHeader>
+
+      {s.gift && <GiftDetails gift={s.gift} />}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
         <p className="pt-2 pb-1 text-xs text-muted-foreground">สินค้า {s.lines.length} รายการ</p>
@@ -158,12 +183,63 @@ function SummaryContent({ summary: s }: { summary: OrderSummary }) {
             <dd className="tabular-nums">{s.total}</dd>
           </div>
         </dl>
-        {s.filesEmail && <FilesEmailedToggle orderId={s.orderId} sentAt={s.filesEmail.sentAt} />}
+        {s.filesEmail?.to && <p className="text-xs text-muted-foreground">ส่งไฟล์ให้ผู้รับของขวัญที่ {s.filesEmail.to}</p>}
+        {s.filesEmail && <FilesEmailedToggle orderId={s.filesEmail.orderId} sentAt={s.filesEmail.sentAt} />}
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground">หมายเหตุภายใน (ลูกค้าไม่เห็น)</p>
           <OrderNote orderId={s.orderId} note={s.note} />
         </div>
       </div>
     </DialogContent>
+  );
+}
+
+/** Who the gift is for and whether it has been claimed, above the products. */
+function GiftDetails({ gift: g }: { gift: NonNullable<OrderSummary["gift"]> }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-b bg-primary/10 px-5 py-3 text-sm">
+      <dt className="text-muted-foreground">สถานะ</dt>
+      <dd className="font-medium">
+        {g.claimed ? `รับแล้ว · ${g.claimed.at}` : g.paid ? "ยังไม่มีคนรับ (รอดำเนินการ)" : "รับได้หลังชำระเงินสำเร็จ"}
+      </dd>
+      {g.claimed && (
+        <>
+          <dt className="text-muted-foreground">ผู้รับ</dt>
+          <dd className="min-w-0 break-words">
+            {g.claimed.name}
+            {g.claimed.email && <span className="text-muted-foreground"> · {g.claimed.email}</span>}
+            {g.claimed.deliveryOrderNumber && (
+              <span className="block text-xs text-muted-foreground">ออเดอร์รับของขวัญ (0 บาท) {g.claimed.deliveryOrderNumber}</span>
+            )}
+          </dd>
+        </>
+      )}
+      <dt className="text-muted-foreground">ส่งลิงก์ให้</dt>
+      <dd className="min-w-0 break-words">
+        {g.recipientEmail ? (
+          <>
+            {g.recipientEmail}
+            <span className="block text-xs text-muted-foreground">
+              {g.linkEmailedAt ? `ส่งอีเมลลิงก์แล้ว ${g.linkEmailedAt}` : g.paid ? "ยังส่งอีเมลลิงก์ไม่สำเร็จ" : "ส่งอีเมลลิงก์หลังชำระเงินสำเร็จ"}
+            </span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">ไม่ได้ระบุอีเมล · ผู้ซื้อส่งลิงก์ให้ผู้รับเอง</span>
+        )}
+      </dd>
+      <dt className="text-muted-foreground">จาก</dt>
+      <dd className="min-w-0 break-words">{g.senderName}</dd>
+      {g.message && (
+        <>
+          <dt className="text-muted-foreground">ข้อความ</dt>
+          <dd className="min-w-0 break-words whitespace-pre-line">{g.message}</dd>
+        </>
+      )}
+      {g.filesWaitForClaim && (
+        <dd className="col-span-2 text-xs text-muted-foreground">
+          มีสินค้าที่ร้านส่งไฟล์ทางอีเมล · ส่งได้หลังผู้รับกดรับของขวัญ (ส่งไปที่อีเมลบัญชีผู้รับ)
+        </dd>
+      )}
+    </dl>
   );
 }

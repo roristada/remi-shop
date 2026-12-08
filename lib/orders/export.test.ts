@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { csvCell, parseAdminOrderFilters, toCsv } from "./export";
+import { csvCell, ORDER_DISPLAY_STATUS_LABEL_TH, orderDisplayStatus, parseAdminOrderFilters, toCsv } from "./export";
 
 test("csvCell quotes separators, quotes and newlines", () => {
   assert.equal(csvCell("plain"), "plain");
@@ -42,4 +42,18 @@ test("parseAdminOrderFilters reads several statuses and folders, dropping junk",
   assert.deepEqual(f.statuses, ["WAITING_REVIEW", "PENDING_PAYMENT"]);
   assert.deepEqual(f.folders, [id, "none"]);
   assert.deepEqual(parseAdminOrderFilters({ folder: "all" }).folders, []);
+});
+
+test("a paid gift nobody has claimed shows as waiting; everything else keeps its status", () => {
+  const paidGift = { status: "COMPLETED" as const, kind: "GIFT", gift: { claimedAt: null } };
+  assert.equal(orderDisplayStatus(paidGift), "GIFT_UNCLAIMED");
+  assert.equal(ORDER_DISPLAY_STATUS_LABEL_TH.GIFT_UNCLAIMED, "รอดำเนินการ");
+  assert.equal(orderDisplayStatus({ ...paidGift, gift: { claimedAt: new Date() } }), "COMPLETED");
+  assert.equal(orderDisplayStatus({ ...paidGift, status: "WAITING_REVIEW" }), "WAITING_REVIEW");
+  assert.equal(orderDisplayStatus({ status: "COMPLETED", kind: "PRODUCT", gift: null }), "COMPLETED");
+});
+
+test("the waiting-gift status can be filtered on", () => {
+  const f = parseAdminOrderFilters({ status: ["GIFT_UNCLAIMED", "COMPLETED"] });
+  assert.deepEqual(f.statuses, ["GIFT_UNCLAIMED", "COMPLETED"]);
 });

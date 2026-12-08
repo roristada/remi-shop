@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth/guards";
 import { formatBangkokDateTime } from "@/lib/datetime";
 import { listOrdersForExport, orderLines } from "@/lib/orders/admin-queries";
-import { ORDER_STATUS_LABEL_TH, parseAdminOrderFilters, toCsv } from "@/lib/orders/export";
+import { ORDER_DISPLAY_STATUS_LABEL_TH, orderDisplayStatus, parseAdminOrderFilters, toCsv } from "@/lib/orders/export";
 import { toSearchParams } from "@/lib/search-params";
 import { toHundredths } from "@/lib/pricing/calculate";
 
@@ -18,11 +18,19 @@ const HEADER = [
   "ยอดรวมคำสั่งซื้อ (บาท)",
   "สถานะ",
   "ชำระเงินเมื่อ",
+  "ของขวัญ",
+  "อีเมลผู้รับที่ผู้ซื้อระบุ",
+  "บัญชีผู้รับ (อีเมล)",
+  "รับของขวัญเมื่อ",
 ];
 
 const baht = (v: { toString(): string }) => toHundredths(v) / 100;
 
-/** CSV of the orders matching the admin list filters: one row per product in each order. */
+/**
+ * CSV of the orders matching the admin list filters: one row per product in each order. A gift is
+ * its purchase order (buyer, price paid) with the recipient in the gift columns; its 0-baht delivery
+ * order is not listed separately, as on the page.
+ */
 export async function GET(request: NextRequest) {
   const admin = await requireAdmin();
   const sp = toSearchParams(request.nextUrl.searchParams);
@@ -36,7 +44,16 @@ export async function GET(request: NextRequest) {
       o.user.displayName ?? "",
       o.user.email,
     ];
-    const tail = [baht(o.total), ORDER_STATUS_LABEL_TH[o.status], o.paidAt ? formatBangkokDateTime(o.paidAt) : ""];
+    const g = o.gift;
+    const tail = [
+      baht(o.total),
+      ORDER_DISPLAY_STATUS_LABEL_TH[orderDisplayStatus(o)],
+      o.paidAt ? formatBangkokDateTime(o.paidAt) : "",
+      g ? (g.claimedAt ? "รับแล้ว" : "ยังไม่มีคนรับ") : "",
+      g?.recipientEmail ?? "",
+      g?.claimedBy?.email ?? "",
+      g?.claimedAt ? formatBangkokDateTime(g.claimedAt) : "",
+    ];
     return lines.length > 0
       ? lines.map((l) => {
           // Only completed product lines have a cost; an unrecorded one is said so, never shown as 0.

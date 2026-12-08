@@ -94,6 +94,9 @@ export async function getCustomer(id: string) {
         createdAt: true,
         items: { select: { productNameTHSnapshot: true, variantNameTHSnapshot: true } },
         licenseRequest: { select: { productNameTHSnapshot: true } },
+        // This customer bought a gift (who claimed it), or received one (who bought it).
+        gift: { select: { claimedAt: true, claimedBy: { select: { email: true } } } },
+        giftDelivery: { select: { order: { select: { orderNumber: true, user: { select: { email: true } } } } } },
       },
     }),
     prisma.order.aggregate({ where: { userId: id, status: "COMPLETED" }, _count: { _all: true }, _sum: { total: true } }),

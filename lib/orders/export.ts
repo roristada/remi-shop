@@ -19,13 +19,41 @@ export const ORDER_STATUS_LABEL_TH: Record<OrderStatus, string> = {
   CANCELLED: "ยกเลิก",
 };
 
+/**
+ * What the admin list shows and filters by. A paid gift nobody has claimed yet is stored as
+ * COMPLETED (the sale is done) but shown as GIFT_UNCLAIMED, "waiting", until the recipient claims it.
+ */
+export type OrderDisplayStatus = OrderStatus | "GIFT_UNCLAIMED";
+
+export const ORDER_DISPLAY_STATUSES = [
+  "PENDING_PAYMENT",
+  "WAITING_REVIEW",
+  "PAYMENT_REJECTED",
+  "GIFT_UNCLAIMED",
+  "COMPLETED",
+  "CANCELLED",
+] as const satisfies readonly OrderDisplayStatus[];
+
+export const ORDER_DISPLAY_STATUS_LABEL_TH: Record<OrderDisplayStatus, string> = {
+  ...ORDER_STATUS_LABEL_TH,
+  GIFT_UNCLAIMED: "รอดำเนินการ",
+};
+
+export function orderDisplayStatus(o: {
+  status: OrderStatus;
+  kind: string;
+  gift: { claimedAt: Date | null } | null;
+}): OrderDisplayStatus {
+  return o.status === "COMPLETED" && o.kind === "GIFT" && o.gift && !o.gift.claimedAt ? "GIFT_UNCLAIMED" : o.status;
+}
+
 export const DELIVERY_FILTERS = ["email", "emailPending", "emailSent"] as const;
 export type DeliveryFilter = (typeof DELIVERY_FILTERS)[number];
 
 export type AdminOrderFilters = {
-  /** Any of these statuses; empty = all. */
-  statuses: OrderStatus[];
-  /** Order number or customer email (contains, case-insensitive). */
+  /** Any of these (display) statuses; empty = all. */
+  statuses: OrderDisplayStatus[];
+  /** Order number, customer or gift recipient email, or product name (contains, case-insensitive). */
   q?: string;
   /** Inclusive bounds of the Bangkok calendar days picked in the form. */
   from?: Date;
@@ -42,7 +70,7 @@ export type AdminOrderFilters = {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-const isOrderStatus = (v: string): v is OrderStatus => (ORDER_STATUSES as readonly string[]).includes(v);
+const isOrderStatus = (v: string): v is OrderDisplayStatus => (ORDER_DISPLAY_STATUSES as readonly string[]).includes(v);
 const isFolderFilter = (v: string): v is string => v === "none" || isUuid(v);
 
 /** `<input type="date">` value as the start or end of that day in Asia/Bangkok. */
