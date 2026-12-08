@@ -1152,19 +1152,23 @@ model GiveawayEntry {
 
 /// A drawn winner. Kept after a forfeit as the draw's record; one win per entry, so one prize per customer.
 model GiveawayWinner {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  giveawayId    String    @map("giveaway_id") @db.Uuid
-  prizeId       String    @map("prize_id") @db.Uuid
-  entryId       String    @unique @map("entry_id") @db.Uuid
+  id             String    @id @default(uuid(7)) @db.Uuid
+  giveawayId     String    @map("giveaway_id") @db.Uuid
+  prizeId        String    @map("prize_id") @db.Uuid
+  entryId        String    @unique @map("entry_id") @db.Uuid
   /// The prize's regular price when drawn: the most a substitute product may cost.
-  prizeValue    Decimal   @map("prize_value") @db.Decimal(10, 2)
-  drawnAt       DateTime  @map("drawn_at") @db.Timestamptz(6)
-  claimDeadline DateTime  @map("claim_deadline") @db.Timestamptz(6)
-  claimedAt     DateTime? @map("claimed_at") @db.Timestamptz(6)
+  prizeValue     Decimal   @map("prize_value") @db.Decimal(10, 2)
+  drawnAt        DateTime  @map("drawn_at") @db.Timestamptz(6)
+  claimDeadline  DateTime  @map("claim_deadline") @db.Timestamptz(6)
+  claimedAt      DateTime? @map("claimed_at") @db.Timestamptz(6)
   /// Set when the admin redrew this slot after the deadline passed unclaimed.
-  forfeitedAt   DateTime? @map("forfeited_at") @db.Timestamptz(6)
+  forfeitedAt    DateTime? @map("forfeited_at") @db.Timestamptz(6)
   /// The 0-baht order that delivered the prize (or the substitute the winner picked).
-  orderId       String?   @unique @map("order_id") @db.Uuid
+  orderId        String?   @unique @map("order_id") @db.Uuid
+  /// Last time a "you won" or reminder email reached the mail provider.
+  emailSentAt    DateTime? @map("email_sent_at") @db.Timestamptz(6)
+  /// Win and reminder emails attempted, capped (see WINNER_EMAIL_MAX).
+  emailSendCount Int       @default(0) @map("email_send_count")
 
   giveaway Giveaway      @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
   prize    GiveawayPrize @relation(fields: [prizeId], references: [id], onDelete: Cascade)

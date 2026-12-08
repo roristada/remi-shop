@@ -13,7 +13,8 @@ import { BUCKETS } from "@/lib/storage/buckets";
 import { checkFileMeta, FILE_TYPE_ERROR_TH, getExtension, IMAGE_FILE_TYPES } from "@/lib/storage/file-types";
 import { createSignedUpload, removeObjects, verifyUploadedObject, type SignedUpload } from "@/lib/storage/product-storage";
 import { isGiveawayImagePath, newGiveawayImagePath } from "@/lib/giveaways/paths";
-import { drawWinnersTx, GiveawayError, type DrawResult } from "@/lib/giveaways/service";
+import { drawWinnersTx, emailGiveawayWinners, GiveawayError, type DrawResult, type WinnerEmailResult } from "@/lib/giveaways/service";
+import { isEmailConfigured } from "@/lib/email/client";
 
 /** Prizes changed under a giveaway that was drawn meanwhile. */
 class PrizesLocked extends Error {}
@@ -199,7 +200,7 @@ export async function removeGiveawayImage(id: string): Promise<ActionResult> {
 }
 
 /** Draws winners for every open slot (first draw, or redraw of expired ones). See drawWinnersTx. */
-export async function drawGiveawayWinners(id: string): Promise<ActionResult<DrawResult>> {
+export async function drawGiveawayWinners(id: string): Promise<ActionResult<{ drawn: number; unfilled: number }>> {
   const admin = await requireAdmin();
   if (!idSchema.safeParse(id).success) return fail("คำขอไม่ถูกต้อง");
   let result: DrawResult;
@@ -217,10 +218,52 @@ export async function drawGiveawayWinners(id: string): Promise<ActionResult<Draw
     console.error("[giveaways] draw failed", { giveawayId: id, error });
     return fail("สุ่มไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
   }
-  console.info("[giveaways] drawn", { giveawayId: id, adminId: admin.id, ...result });
+  const { drawn, unfilled, winnerIds } = result;
+  console.info("[giveaways] drawn", { giveawayId: id, adminId: admin.id, drawn, unfilled });
+  // After the commit: a mail problem never undoes the draw, and the in-site notification is already there.
+  const mail = isEmailConfigured() ? await emailGiveawayWinners(winnerIds, "WON", new Date()) : null;
   revalidateGiveaways(id);
-  const message = `สุ่มผู้โชคดีแล้ว ${result.drawn} คน${result.unfilled > 0 ? ` · ผู้ลงทะเบียนไม่พอ ขาดอีก ${result.unfilled} รางวัล` : ""}`;
-  return okNotice(result, message);
+  const message = [
+    `สุ่มผู้โชคดีแล้ว ${drawn} คน`,
+    unfilled > 0 ? `ผู้ลงทะเบียนไม่พอ ขาดอีก ${unfilled} รางวัล` : null,
+    emailSummary(mail),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return okNotice({ drawn, unfilled }, message);
+}
+
+function emailSummary(mail: WinnerEmailResult | null): string {
+  if (!mail) return "ยังไม่ได้ตั้งค่าระบบอีเมล จึงแจ้งเตือนบนเว็บอย่างเดียว";
+  const parts = [`ส่งอีเมลแล้ว ${mail.sent} คน`];
+  if (mail.failed > 0) parts.push(`ส่งไม่สำเร็จ ${mail.failed} คน`);
+  if (mail.skipped > 0) parts.push(`ข้าม ${mail.skipped} คน (เพิ่งส่งไป ครบจำนวนครั้ง หรือไม่ต้องรับแล้ว)`);
+  return parts.join(" · ");
+}
+
+/**
+ * Emails a reminder to every winner of this giveaway who still has to claim. Per-winner cap and
+ * cooldown (see winnerEmailBlock) are checked again for each send.
+ */
+export async function remindGiveawayWinners(id: string): Promise<ActionResult<WinnerEmailResult>> {
+  const admin = await requireAdmin();
+  if (!idSchema.safeParse(id).success) return fail("คำขอไม่ถูกต้อง");
+  if (!isEmailConfigured()) return fail("ยังไม่ได้ตั้งค่าระบบอีเมล (RESEND_API_KEY / EMAIL_FROM)");
+  const now = new Date();
+  const pending = await prisma.giveawayWinner.findMany({
+    where: { giveawayId: id, claimedAt: null, forfeitedAt: null, claimDeadline: { gt: now } },
+    select: { id: true },
+  });
+  if (pending.length === 0) return fail("ไม่มีผู้ชนะที่รอกดรับรางวัล");
+  const mail = await emailGiveawayWinners(
+    pending.map((w) => w.id),
+    "REMINDER",
+    now,
+  );
+  console.info("[giveaways] reminders", { giveawayId: id, adminId: admin.id, ...mail });
+  revalidatePath(`/admin/giveaways/${id}`);
+  if (mail.sent === 0 && mail.failed > 0) return fail("ส่งอีเมลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+  return okNotice(mail, emailSummary(mail));
 }
 
 /** Takes an entrant out of (or back into) future draws. A drawn winner cannot be changed here. */

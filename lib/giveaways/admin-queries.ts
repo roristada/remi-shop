@@ -149,6 +149,8 @@ export function listGiveawayWinners(giveawayId: string) {
       claimDeadline: true,
       claimedAt: true,
       forfeitedAt: true,
+      emailSentAt: true,
+      emailSendCount: true,
       order: { select: { orderNumber: true, items: { take: 1, select: { productNameTHSnapshot: true, variantNameTHSnapshot: true, productId: true, variantId: true } } } },
       entry: { select: { user: { select: { id: true, email: true, displayName: true } } } },
       prize: { select: { productId: true, variantId: true, product: { select: { nameTH: true } }, variant: { select: { nameTH: true } } } },

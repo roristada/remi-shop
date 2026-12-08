@@ -9,7 +9,7 @@ import {
   listGiveawayWinners,
   listPrizeCandidates,
 } from "@/lib/giveaways/admin-queries";
-import { entrantName, giveawayPhase, GIVEAWAY_PHASE_LABEL_TH, openSlots, winnerState, type WinnerState } from "@/lib/giveaways/rules";
+import { entrantName, giveawayPhase, GIVEAWAY_PHASE_LABEL_TH, openSlots, WINNER_EMAIL_MAX, winnerState, type WinnerState } from "@/lib/giveaways/rules";
 import { idSchema } from "@/lib/validation/product";
 import { oneParam } from "@/lib/search-params";
 import { formatBangkokDateTime, toBangkokDateTimeLocal } from "@/lib/datetime";
@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/shared/pagination";
 import { GiveawayForm } from "@/components/admin/giveaway-form";
 import { GiveawayDeleteButton } from "@/components/admin/giveaway-delete-button";
-import { DisqualifyToggle, DrawButton } from "@/components/admin/giveaway-draw-controls";
+import { DisqualifyToggle, DrawButton, RemindWinnersButton } from "@/components/admin/giveaway-draw-controls";
 import { cn } from "@/lib/utils";
 
 const WINNER_STYLE: Record<WinnerState, string> = {
@@ -74,6 +74,7 @@ export default async function EditGiveawayPage({ params, searchParams }: PagePro
     0,
   );
   const expired = winners.filter((w) => winnerState(w, now) === "EXPIRED").length;
+  const pending = winners.filter((w) => winnerState(w, now) === "PENDING").length;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -106,9 +107,12 @@ export default async function EditGiveawayPage({ params, searchParams }: PagePro
                 {phase === "CLOSED" ? `ปิดลงทะเบียนแล้ว · พร้อมสุ่ม ${slots} รางวัลจากผู้ลงทะเบียน ${drawable} คน` : drawnSummary(slots, expired, drawable, g.claimDays)}
               </p>
             </div>
-            {(phase === "CLOSED" || (slots > 0 && drawable > 0)) && (
-              <DrawButton id={g.id} redraw={phase === "DRAWN"} slots={slots} candidates={drawable} claimDays={g.claimDays} />
-            )}
+            <div className="flex flex-wrap gap-2">
+              {pending > 0 && <RemindWinnersButton id={g.id} pending={pending} />}
+              {(phase === "CLOSED" || (slots > 0 && drawable > 0)) && (
+                <DrawButton id={g.id} redraw={phase === "DRAWN"} slots={slots} candidates={drawable} claimDays={g.claimDays} />
+              )}
+            </div>
           </div>
           {winners.length > 0 && (
             <div className="overflow-x-auto">
@@ -149,6 +153,12 @@ export default async function EditGiveawayPage({ params, searchParams }: PagePro
                           <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", WINNER_STYLE[state])}>
                             {WINNER_LABEL[state]}
                           </span>
+                          {w.emailSendCount > 0 && (
+                            <span className="mt-1 block text-xs whitespace-nowrap text-muted-foreground">
+                              อีเมล {w.emailSendCount}/{WINNER_EMAIL_MAX}
+                              {w.emailSentAt && ` · ${formatBangkokDateTime(w.emailSentAt)}`}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2.5 text-xs text-muted-foreground">
                           {w.order ? (

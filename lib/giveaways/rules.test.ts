@@ -8,7 +8,10 @@ import {
   maskWinnerName,
   openSlots,
   pickRandom,
+  winnerEmailBlock,
   winnerState,
+  WINNER_EMAIL_COOLDOWN_MS,
+  WINNER_EMAIL_MAX,
 } from "./rules";
 
 const startsAt = new Date("2026-11-01T00:00:00Z");
@@ -75,4 +78,18 @@ test("maskWinnerName hides most of the first name", () => {
 test("entrantName falls back to the email's local part", () => {
   assert.equal(entrantName(null, "mint@example.com"), "mint");
   assert.equal(entrantName(" Mint ", "x@example.com"), "Mint");
+});
+
+test("winnerEmailBlock allows pending winners under the cap and past the cooldown", () => {
+  const now = new Date("2026-12-09T12:00:00Z");
+  const pending = { claimedAt: null, forfeitedAt: null, claimDeadline: new Date("2026-12-12T00:00:00Z"), emailSentAt: null, emailSendCount: 0 };
+  assert.equal(winnerEmailBlock(pending, now), null);
+  assert.equal(winnerEmailBlock({ ...pending, claimedAt: now }, now), "NOT_PENDING");
+  assert.equal(winnerEmailBlock({ ...pending, forfeitedAt: now }, now), "NOT_PENDING");
+  assert.equal(winnerEmailBlock({ ...pending, claimDeadline: now }, now), "NOT_PENDING");
+  assert.equal(winnerEmailBlock({ ...pending, emailSendCount: WINNER_EMAIL_MAX }, now), "LIMIT");
+  const justSent = new Date(now.getTime() - WINNER_EMAIL_COOLDOWN_MS + 1);
+  assert.equal(winnerEmailBlock({ ...pending, emailSendCount: 1, emailSentAt: justSent }, now), "COOLDOWN");
+  const longAgo = new Date(now.getTime() - WINNER_EMAIL_COOLDOWN_MS);
+  assert.equal(winnerEmailBlock({ ...pending, emailSendCount: 1, emailSentAt: longAgo }, now), null);
 });

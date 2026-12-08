@@ -98,3 +98,24 @@ export function maskWinnerName(name: string | null | undefined, fallback: string
 export function entrantName(displayName: string | null, email: string): string {
   return displayName?.trim() || email.split("@")[0];
 }
+
+/** Emails one winner may get in total: the "you won" email plus two reminders. */
+export const WINNER_EMAIL_MAX = 3;
+/** Least time between two emails to the same winner, so repeated reminder clicks don't spam. */
+export const WINNER_EMAIL_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+
+export type WinnerEmailBlock = "NOT_PENDING" | "LIMIT" | "COOLDOWN" | null;
+
+/**
+ * Why this winner cannot be emailed now, or null when they can: only a winner who still has to
+ * claim (not claimed, not forfeited, deadline ahead), under the cap and past the cooldown.
+ */
+export function winnerEmailBlock(
+  w: WinnerStateInput & { emailSentAt: Date | null; emailSendCount: number },
+  now: Date,
+): WinnerEmailBlock {
+  if (winnerState(w, now) !== "PENDING") return "NOT_PENDING";
+  if (w.emailSendCount >= WINNER_EMAIL_MAX) return "LIMIT";
+  if (w.emailSentAt && now.getTime() - w.emailSentAt.getTime() < WINNER_EMAIL_COOLDOWN_MS) return "COOLDOWN";
+  return null;
+}

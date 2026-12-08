@@ -1,7 +1,9 @@
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
 import type { Prisma } from "@/lib/generated/prisma/client";
-import type { prisma } from "@/lib/prisma/client";
+import { prisma } from "@/lib/prisma/client";
+import { sendEmail } from "@/lib/email/client";
+import { siteUrl } from "@/lib/auth/redirect";
 import { checkoutProductSelect, checkoutVariantSelect, toCheckoutProduct } from "@/lib/cart/queries";
 import { getOwnership } from "@/lib/orders/ownership";
 import { evaluateLine, generateOrderNumber, lineKey } from "@/lib/orders/rules";
@@ -9,7 +11,8 @@ import { fromHundredths, toHundredths } from "@/lib/pricing/calculate";
 import { isSoldOut } from "@/lib/products/stock";
 import { snapshotOrderCosts } from "@/lib/costs/service";
 import { notifyUser } from "@/lib/notifications/service";
-import { claimDeadline, giveawayPhase, isSubstituteAllowed, openSlots, pickRandom } from "@/lib/giveaways/rules";
+import { claimDeadline, giveawayPhase, isSubstituteAllowed, openSlots, pickRandom, winnerEmailBlock } from "@/lib/giveaways/rules";
+import { winnerEmail, type WinnerEmailKind } from "@/lib/giveaways/email-template";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -20,7 +23,8 @@ export class GiveawayError extends Error {
   }
 }
 
-export type DrawResult = { drawn: number; unfilled: number };
+/** `winnerIds`: the rows this draw created, to email once the transaction has committed. */
+export type DrawResult = { drawn: number; unfilled: number; winnerIds: string[] };
 
 /**
  * Draws winners for every open prize slot, in prize order: the first draw after registration
@@ -70,6 +74,7 @@ export async function drawWinnersTx(tx: Tx, giveawayId: string, now: Date): Prom
   });
 
   let pool = entries;
+  const winnerIds: string[] = [];
   let drawn = 0;
   let unfilled = 0;
   const deadline = claimDeadline(now, giveaway.claimDays);
@@ -86,9 +91,11 @@ export async function drawWinnersTx(tx: Tx, giveawayId: string, now: Date): Prom
     pool = pool.filter((e) => !pickedIds.has(e.id));
 
     const prizeValue = fromHundredths(toHundredths(prize.variant?.price ?? prize.product.price));
-    await tx.giveawayWinner.createMany({
+    const created = await tx.giveawayWinner.createManyAndReturn({
       data: picked.map((e) => ({ giveawayId, prizeId: prize.id, entryId: e.id, prizeValue, drawnAt: now, claimDeadline: deadline })),
+      select: { id: true },
     });
+    winnerIds.push(...created.map((w) => w.id));
     const params = {
       productNameTH: prize.variant ? `${prize.product.nameTH} (${prize.variant.nameTH})` : prize.product.nameTH,
       productNameEN: prize.variant ? `${prize.product.nameEN} (${prize.variant.nameEN})` : prize.product.nameEN,
@@ -100,7 +107,84 @@ export async function drawWinnersTx(tx: Tx, giveawayId: string, now: Date): Prom
 
   if (drawn === 0 && giveaway.drawnAt) throw new GiveawayError("NOTHING_TO_DRAW");
   if (!giveaway.drawnAt) await tx.giveaway.update({ where: { id: giveawayId }, data: { drawnAt: now } });
-  return { drawn, unfilled };
+  return { drawn, unfilled, winnerIds };
+}
+
+export type WinnerEmailResult = { sent: number; failed: number; skipped: number };
+
+/** Resend's default limit is 2 requests a second; one email per 600 ms stays under it. */
+const EMAIL_SPACING_MS = 600;
+
+/**
+ * Emails winners ("you won" right after a draw, or a reminder) to their account email. Never
+ * throws and never undoes anything: the in-site notification is still there if mail fails.
+ * Each send first claims one of the winner's capped sends with a compare-and-set on the count,
+ * so two admins clicking at once cannot double-send; a failed send gives that slot back.
+ * Recipients are not logged.
+ */
+export async function emailGiveawayWinners(winnerIds: readonly string[], kind: WinnerEmailKind, now: Date): Promise<WinnerEmailResult> {
+  const result: WinnerEmailResult = { sent: 0, failed: 0, skipped: 0 };
+  if (winnerIds.length === 0) return result;
+  const winners = await prisma.giveawayWinner.findMany({
+    where: { id: { in: [...winnerIds] } },
+    select: {
+      id: true,
+      claimedAt: true,
+      forfeitedAt: true,
+      claimDeadline: true,
+      emailSentAt: true,
+      emailSendCount: true,
+      entry: { select: { user: { select: { email: true } } } },
+      giveaway: { select: { slug: true, titleTH: true, titleEN: true } },
+      prize: {
+        select: { product: { select: { nameTH: true, nameEN: true } }, variant: { select: { nameTH: true, nameEN: true } } },
+      },
+    },
+  });
+  let first = true;
+  for (const w of winners) {
+    if (winnerEmailBlock(w, now)) {
+      result.skipped++;
+      continue;
+    }
+    const { count } = await prisma.giveawayWinner.updateMany({
+      where: { id: w.id, emailSendCount: w.emailSendCount },
+      data: { emailSendCount: { increment: 1 } },
+    });
+    if (count !== 1) {
+      result.skipped++;
+      continue;
+    }
+    if (!first) await new Promise((resolve) => setTimeout(resolve, EMAIL_SPACING_MS));
+    first = false;
+    const { product, variant } = w.prize;
+    const path = `/giveaways/${encodeURIComponent(w.giveaway.slug)}`;
+    const sent = await sendEmail({
+      to: w.entry.user.email,
+      ...winnerEmail({
+        kind,
+        giveawayTitleTH: w.giveaway.titleTH,
+        giveawayTitleEN: w.giveaway.titleEN,
+        prizeNameTH: variant ? `${product.nameTH} (${variant.nameTH})` : product.nameTH,
+        prizeNameEN: variant ? `${product.nameEN} (${variant.nameEN})` : product.nameEN,
+        claimDeadline: w.claimDeadline,
+        urlTH: `${siteUrl()}/th${path}`,
+        urlEN: `${siteUrl()}/en${path}`,
+      }),
+    });
+    if (sent) {
+      await prisma.giveawayWinner.update({ where: { id: w.id }, data: { emailSentAt: new Date() }, select: { id: true } });
+      result.sent++;
+    } else {
+      await prisma.giveawayWinner.updateMany({
+        where: { id: w.id, emailSendCount: { gt: 0 } },
+        data: { emailSendCount: { decrement: 1 } },
+      });
+      result.failed++;
+    }
+  }
+  console.info("[giveaways] winner emails", { kind, ...result });
+  return result;
 }
 
 export class ClaimError extends Error {
