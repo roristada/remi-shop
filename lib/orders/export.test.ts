@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { csvCell, ORDER_DISPLAY_STATUS_LABEL_TH, orderDisplayStatus, parseAdminOrderFilters, toCsv } from "./export";
+import { adminOrderParams, csvCell, ORDER_DISPLAY_STATUS_LABEL_TH, orderDisplayStatus, parseAdminOrderFilters, toCsv } from "./export";
 
 test("csvCell quotes separators, quotes and newlines", () => {
   assert.equal(csvCell("plain"), "plain");
@@ -56,4 +56,11 @@ test("a paid gift nobody has claimed shows as waiting; everything else keeps its
 test("the waiting-gift status can be filtered on", () => {
   const f = parseAdminOrderFilters({ status: ["GIFT_UNCLAIMED", "COMPLETED"] });
   assert.deepEqual(f.statuses, ["GIFT_UNCLAIMED", "COMPLETED"]);
+});
+
+test("the order type filter accepts known types only and survives pagination", () => {
+  assert.equal(parseAdminOrderFilters({ type: "giftUnclaimed" }).type, "giftUnclaimed");
+  assert.equal(parseAdminOrderFilters({ type: "nonsense" }).type, undefined);
+  assert.equal(parseAdminOrderFilters({ type: "all" }).type, undefined);
+  assert.equal(adminOrderParams({ type: "gift" }).type, "gift");
 });

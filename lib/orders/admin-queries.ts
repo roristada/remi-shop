@@ -51,11 +51,27 @@ function deliveryWhere(delivery: NonNullable<AdminOrderFilters["delivery"]>): Pr
   };
 }
 
+function typeWhere(type: NonNullable<AdminOrderFilters["type"]>): Prisma.OrderWhereInput {
+  switch (type) {
+    case "product":
+      return { kind: "PRODUCT" };
+    case "gift":
+      return { kind: "GIFT" };
+    case "giftUnclaimed":
+      return { kind: "GIFT", gift: { is: { claimedAt: null } } };
+    case "giftClaimed":
+      return { kind: "GIFT", gift: { is: { claimedAt: { not: null } } } };
+    case "license":
+      return { kind: "LICENSE" };
+  }
+}
+
 function orderWhere(f: AdminOrderFilters): Prisma.OrderWhereInput {
   // A claimed gift's 0-baht delivery order is shown inside its gift's row, never as a row of its own.
   const and: Prisma.OrderWhereInput[] = [{ isGiftDelivery: false }];
   if (f.statuses.length > 0) and.push(statusWhere(f.statuses));
   if (f.delivery) and.push(deliveryWhere(f.delivery));
+  if (f.type) and.push(typeWhere(f.type));
   if (f.folders.length > 0) and.push(folderWhere(f.folders));
   if (f.from || f.to) and.push({ createdAt: { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lte: f.to } : {}) } });
   if (f.q) {

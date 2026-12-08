@@ -12,6 +12,8 @@ import {
   ORDER_DISPLAY_STATUS_LABEL_TH,
   orderDisplayStatus,
   parseAdminOrderFilters,
+  TYPE_FILTERS,
+  TYPE_FILTER_LABEL_TH,
 } from "@/lib/orders/export";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -153,7 +155,13 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   const [{ rows, total, pageCount }, folders] = await Promise.all([listAdminOrders(filters), listFolderOptions()]);
   const exportQuery = toQueryString(params);
   const filtered = Boolean(
-    filters.statuses.length > 0 || filters.q || filters.from || filters.to || filters.delivery || filters.folders.length > 0,
+    filters.statuses.length > 0 ||
+      filters.q ||
+      filters.from ||
+      filters.to ||
+      filters.delivery ||
+      filters.type ||
+      filters.folders.length > 0,
   );
 
   return (
@@ -187,6 +195,14 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
           defaultValue={filters.statuses}
           options={ORDER_DISPLAY_STATUSES.map((s) => ({ value: s, label: ORDER_DISPLAY_STATUS_LABEL_TH[s] }))}
           className="w-44"
+        />
+        <SelectInput
+          label="ประเภท"
+          hideLabel
+          name="type"
+          defaultValue={filters.type ?? "all"}
+          options={[{ value: "all", label: "ทุกประเภท" }, ...TYPE_FILTERS.map((t) => ({ value: t, label: TYPE_FILTER_LABEL_TH[t] }))]}
+          wrapperClassName="w-52 space-y-0"
         />
         <SelectInput
           label="การส่งไฟล์"

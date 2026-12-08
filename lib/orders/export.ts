@@ -47,6 +47,18 @@ export function orderDisplayStatus(o: {
   return o.status === "COMPLETED" && o.kind === "GIFT" && o.gift && !o.gift.claimedAt ? "GIFT_UNCLAIMED" : o.status;
 }
 
+/** Order type filter: ordinary purchases, gifts (any / not yet claimed / claimed) or licenses. */
+export const TYPE_FILTERS = ["product", "gift", "giftUnclaimed", "giftClaimed", "license"] as const;
+export type TypeFilter = (typeof TYPE_FILTERS)[number];
+
+export const TYPE_FILTER_LABEL_TH: Record<TypeFilter, string> = {
+  product: "สินค้าทั่วไป",
+  gift: "ของขวัญ (ทั้งหมด)",
+  giftUnclaimed: "ของขวัญ · ยังไม่มีคนรับ",
+  giftClaimed: "ของขวัญ · รับแล้ว",
+  license: "License",
+};
+
 export const DELIVERY_FILTERS = ["email", "emailPending", "emailSent"] as const;
 export type DeliveryFilter = (typeof DELIVERY_FILTERS)[number];
 
@@ -63,6 +75,7 @@ export type AdminOrderFilters = {
    * "emailPending" / "emailSent": of those, paid ones not yet / already marked as emailed.
    */
   delivery?: DeliveryFilter;
+  type?: TypeFilter;
   /** Folder ids: orders with a product currently filed in any of them ("none": a product in no folder). Empty = all. */
   folders: string[];
   page: number;
@@ -85,8 +98,9 @@ export function parseAdminOrderFilters(sp: SearchParams): AdminOrderFilters {
   const q = one(sp.q)?.trim().slice(0, 100) || undefined;
   const page = Math.max(1, Math.min(10_000, Number.parseInt(one(sp.page) ?? "1", 10) || 1));
   const delivery = DELIVERY_FILTERS.find((d) => d === one(sp.delivery));
+  const type = TYPE_FILTERS.find((t) => t === one(sp.type));
   const folders = manyParam(sp.folder, isFolderFilter);
-  return { statuses, q, from: bangkokDay(one(sp.from), "start"), to: bangkokDay(one(sp.to), "end"), delivery, folders, page };
+  return { statuses, q, from: bangkokDay(one(sp.from), "start"), to: bangkokDay(one(sp.to), "end"), delivery, type, folders, page };
 }
 
 /** Filters as query params (for pagination and the export link). */
@@ -98,6 +112,7 @@ export function adminOrderParams(sp: SearchParams): Record<string, string | stri
     from: keep("from"),
     to: keep("to"),
     delivery: keep("delivery"),
+    type: keep("type"),
     folder: manyParam(sp.folder, isFolderFilter),
   };
 }
