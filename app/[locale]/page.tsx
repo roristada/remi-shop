@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { connection } from "next/server";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -10,6 +11,7 @@ import { ProductRail } from "@/components/shop/product-rail";
 import { SwatchStack } from "@/components/shop/swatch-stack";
 import { TrustBar } from "@/components/shop/trust-bar";
 import { BannerSlot } from "@/components/shop/banner-slot";
+import { ReshuffleButton } from "@/components/shop/reshuffle-button";
 import { BannerCarousel, type CarouselBanner } from "@/components/shop/banner-carousel";
 import { AnnouncementBar } from "@/components/shop/announcement-bar";
 import { CategoryIcon } from "@/components/shop/category-icon";
@@ -23,6 +25,7 @@ import type { FadeDirection } from "@/lib/banners/look";
 import { previewImageUrl } from "@/lib/storage/public-url";
 import {
   getHomeCatalog,
+  listDiscoverProducts,
   listRandomBannerProducts,
   TRENDING_WINDOW_DAYS,
   type HomeShelfSizes,
@@ -56,11 +59,19 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
     notice,
     sections: homeSections,
     randomSettings,
+    discoverPool,
   } = catalog;
+  // Products already on a shelf above; the discover row prefers everything else.
+  const shownIds = new Set(
+    [products, trending, onSale, limitedTime, comingSoon, ...homeSections.map((s) => s.items)].flat().map((p) => p.id),
+  );
   // A new pick on every visit (the page is rendered per request).
-  const randomProducts = randomSettings.enabled
-    ? await listRandomBannerProducts(locale, randomSettings.count, randomSettings.folderId, now)
-    : [];
+  const [randomProducts, discover] = await Promise.all([
+    randomSettings.enabled
+      ? listRandomBannerProducts(locale, randomSettings.count, randomSettings.folderId, now)
+      : Promise.resolve([]),
+    listDiscoverProducts(locale, discoverPool, shownIds, user?.id ?? null, now),
+  ]);
   const tBanner = await getTranslations("home.banner");
   const banners: CarouselBanner[] = liveBanners.map((b) => {
     const link = resolveLink(b.link);
@@ -221,6 +232,13 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         always
         viewAll={products.length > 0 ? { href: "/shop", label: t("viewAll") } : undefined}
       />
+      <Shelf
+        id="discover"
+        title={t("discover")}
+        hint={t("discoverHint")}
+        products={discover}
+        action={<ReshuffleButton label={t("discoverShuffle")} />}
+      />
 
       {banners.length === 0 && (
         <section className="motion-reveal mx-auto max-w-6xl px-4 pt-14 pb-20">
@@ -242,6 +260,7 @@ function Shelf({
   hint,
   products,
   viewAll,
+  action,
   always = false,
   rail = false,
 }: {
@@ -250,6 +269,8 @@ function Shelf({
   hint?: string;
   products: ProductCardData[];
   viewAll?: { href: string; label: string };
+  /** Shown where "view all" goes, e.g. a shuffle button. */
+  action?: ReactNode;
   always?: boolean;
   rail?: boolean;
 }) {
@@ -262,11 +283,11 @@ function Shelf({
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
     </div>
   );
-  const viewAllLink = viewAll && (
+  const viewAllLink = action ?? (viewAll && (
     <Link href={viewAll.href} className="shrink-0 text-sm font-medium text-brand-strong underline-offset-4 hover:underline">
       {viewAll.label}
     </Link>
-  );
+  ));
 
   if (rail && products.length > 0) {
     return (

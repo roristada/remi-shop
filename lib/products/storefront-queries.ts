@@ -2,7 +2,7 @@ import "server-only";
 import { salesOrderWhere } from "@/lib/orders/sales";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { pickRandom, RANDOM_BANNER_POOL } from "@/lib/banners/random";
+import { pickRandom, pickRandomPreferring, RANDOM_BANNER_POOL } from "@/lib/banners/random";
 import { prisma } from "@/lib/prisma/client";
 import { CATALOG_CACHE_SECONDS, CATALOG_CACHE_TAG } from "@/lib/products/revalidate";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -312,6 +312,49 @@ export async function listRandomBannerProducts(locale: string, take: number, fol
   });
 }
 
+/** Home "discover" row size. */
+export const DISCOVER_SIZE = 8;
+
+/**
+ * Ids of everything a visitor could buy right now (listed, open, not sold out, has a picture),
+ * newest first and capped like the banner pool. Ids only, so it is cheap to keep in the home cache.
+ */
+async function listDiscoverPool(now: Date): Promise<string[]> {
+  const buyable = await buyableWhere(now);
+  const rows = await prisma.product.findMany({
+    where: { AND: [buyable, openNowWhere(now), { images: { some: {} } }] },
+    orderBy: { publishedAt: "desc" },
+    take: RANDOM_BANNER_POOL,
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Home "discover" row: a fresh random pick from `pool` on every visit, preferring products not
+ * already on another shelf (`shownIds`), so customers come across things they would otherwise miss.
+ * Cards are read live (with this viewer's wishlist), and anything that stopped being buyable since
+ * the pool was cached is dropped.
+ */
+export async function listDiscoverProducts(
+  locale: string,
+  pool: readonly string[],
+  shownIds: ReadonlySet<string>,
+  userId: string | null,
+  now: Date,
+): Promise<ProductCardData[]> {
+  const ids = pickRandomPreferring(pool, shownIds, DISCOVER_SIZE);
+  if (ids.length === 0) return [];
+  const rows = await prisma.product.findMany({ where: { id: { in: ids } }, select: cardSelect(userId, now) });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    if (!row) return [];
+    const card = toCard(row, locale, now);
+    return card.status === "ACTIVE" && !card.variantsSoldOut ? [card] : [];
+  });
+}
+
 /** Selling right now: sale window already open (or not set). `listedProductWhere` excludes ended ones. */
 const openNowWhere = (now: Date): Prisma.ProductWhereInput => ({
   OR: [{ saleStartAt: null }, { saleStartAt: { lte: now } }],
@@ -447,7 +490,7 @@ export type HomeShelfSizes = { newest: number; rail: number; onSale: number };
 const cachedHomeCatalog = unstable_cache(
   async (locale: string, sizes: HomeShelfSizes) => {
     const now = new Date();
-    const [newest, trending, onSale, limitedTime, comingSoon, sections, categories, banners, notice, randomSettings] =
+    const [newest, trending, onSale, limitedTime, comingSoon, sections, categories, banners, notice, randomSettings, discoverPool] =
       await Promise.all([
         listNewestProducts(locale, sizes.newest, now),
         listTrendingProducts(locale, sizes.rail, now),
@@ -459,8 +502,9 @@ const cachedHomeCatalog = unstable_cache(
         listLiveBanners(now),
         getAnnouncementBar(),
         getRandomBannerSettings(),
+        listDiscoverPool(now),
       ]);
-    return { newest, trending, onSale, limitedTime, comingSoon, sections, categories, banners, notice, randomSettings };
+    return { newest, trending, onSale, limitedTime, comingSoon, sections, categories, banners, notice, randomSettings, discoverPool };
   },
   ["home-catalog"],
   { tags: [CATALOG_CACHE_TAG], revalidate: HOME_CACHE_SECONDS },

@@ -58,5 +58,8 @@
   },
   "seasonal": {
     "christmasGreeting": "Merry Christmas! 🎄"
-  }
+  },
+  "discover": "Discover something new",
+  "discoverHint": "Products you may not have seen yet, picked at random on every visit",
+  "discoverShuffle": "Shuffle"
 }
