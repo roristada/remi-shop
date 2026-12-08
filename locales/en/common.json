@@ -78,9 +78,16 @@
       "WEBSITE": "Website"
     }
   },
-  "halloween": {
-    "cartEmpty": "Your cart is empty... boo!",
-    "wishlistEmpty": "Our little ghost hasn't found a favourite yet",
-    "notFound": "This page vanished on Halloween night"
+  "seasonal": {
+    "halloween": {
+      "cartEmpty": "Your cart is empty... boo!",
+      "wishlistEmpty": "Our little ghost hasn't found a favourite yet",
+      "notFound": "This page vanished on Halloween night"
+    },
+    "christmas": {
+      "cartEmpty": "Your cart is empty... Santa hasn't come yet!",
+      "wishlistEmpty": "No gift on your wish list yet",
+      "notFound": "This page got lost in a snowstorm"
+    }
   }
 }

@@ -55,5 +55,8 @@
   "announcementBar": {
     "label": "ประกาศ",
     "dismiss": "ปิดประกาศ"
+  },
+  "seasonal": {
+    "christmasGreeting": "เมอร์รี่คริสต์มาส! 🎄"
   }
 }

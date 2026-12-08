@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { PreviewImage } from "@/components/shared/preview-image";
 import { CountdownTimer } from "@/components/shop/countdown-timer";
 import { PHASE_CHIP } from "@/components/giveaways/giveaway-card";
-import { HalloweenGhost, Pumpkin } from "@/components/layout/seasonal-decor";
+import { SeasonalGiveawayDecor } from "@/components/layout/seasonal-decor";
+import type { Season } from "@/lib/seasonal";
 import type { HomeGiveaway } from "@/lib/giveaways/queries";
 import { cn } from "@/lib/utils";
 
@@ -13,11 +14,11 @@ import { cn } from "@/lib/utils";
 export async function GiveawaySpotlight({
   giveaway: g,
   now,
-  halloween,
+  season,
 }: {
   giveaway: HomeGiveaway;
   now: Date;
-  halloween: boolean;
+  season: Season | null;
 }) {
   const t = await getTranslations("giveaways");
   const tHome = await getTranslations("home.giveaway");
@@ -34,12 +35,7 @@ export async function GiveawaySpotlight({
   return (
     <section aria-labelledby="giveaway-spotlight" className="motion-reveal mx-auto max-w-6xl px-4 pb-10">
       <div className="relative overflow-hidden rounded-[2rem] bg-linear-to-br from-secondary via-card to-accent shadow-soft ring-1 ring-foreground/5">
-        {halloween && (
-          <>
-            <HalloweenGhost className="pointer-events-none absolute top-4 right-4 size-14 opacity-90 sm:size-16" />
-            <Pumpkin className="pointer-events-none absolute right-6 bottom-4 hidden size-10 rotate-12 md:block" />
-          </>
-        )}
+        {season && <SeasonalGiveawayDecor season={season} />}
         <div className="grid gap-5 p-4 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:items-center md:gap-8 md:p-8">
           <Link
             href={href}

@@ -159,6 +159,19 @@
   --sidebar-accent: #4a3326;
 }
 
+/* Christmas (10–31 Dec). Pink stays the brand and the icy-blue secondary already reads as snow;
+   only the soft accent surfaces turn pine-mint. Text pairings keep AA. */
+.christmas {
+  --accent: #e4f2e7;
+  --accent-foreground: #333333;
+  --sidebar-accent: #e4f2e7;
+}
+.christmas.dark {
+  --accent: #26382d;
+  --accent-foreground: #d9efe0;
+  --sidebar-accent: #26382d;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/80;
@@ -491,16 +504,79 @@
   from { opacity: 0; transform: translateY(24px); }
 }
 
-/* Seasonal decorations (ghost, bats): a slow float. */
+/* Seasonal decorations (ghost, bats, snowflakes): a slow float. */
 .seasonal-float {
   animation: seasonal-float 3.2s ease-in-out infinite;
 }
 @keyframes seasonal-float {
   50% { transform: translateY(-6px); }
 }
+/* Snowman: rocks on his base, blinks every few seconds, waves his right arm. */
+.seasonal-sway {
+  transform-origin: 50% 100%;
+  animation: seasonal-sway 3.6s ease-in-out infinite;
+}
+@keyframes seasonal-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+.seasonal-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seasonal-blink 4.5s ease-in-out infinite;
+}
+@keyframes seasonal-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.1); }
+}
+.seasonal-wave {
+  transform-box: view-box;
+  transform-origin: 45px 41px;
+  animation: seasonal-wave 2.4s ease-in-out infinite;
+}
+@keyframes seasonal-wave {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  70%, 90% { transform: rotate(-18deg); }
+  80% { transform: rotate(6deg); }
+}
+/* Hero snowfall: each flake drifts down and fades; inline styles vary speed and start. */
+.seasonal-flake {
+  opacity: 0;
+  animation: seasonal-snow 11s linear infinite;
+}
+@keyframes seasonal-snow {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  10% { opacity: 0.9; }
+  50% { transform: translate3d(14px, 320px, 0); }
+  85% { opacity: 0.7; }
+  100% { transform: translate3d(-6px, 640px, 0); opacity: 0; }
+}
+/* Drawn snowflakes also turn as they fall (on an inner box so it doesn't fight the fall). */
+.seasonal-flake-spin > svg {
+  animation: seasonal-spin 9s linear infinite;
+}
+@keyframes seasonal-spin {
+  to { transform: rotate(360deg); }
+}
+/* Garland bulbs: dim and brighten in a staggered wave. */
+.seasonal-twinkle {
+  animation: seasonal-twinkle 2.2s ease-in-out infinite;
+}
+@keyframes seasonal-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
 
 @media (prefers-reduced-motion: reduce) {
+  .seasonal-snowfall {
+    display: none;
+  }
   .seasonal-float,
+  .seasonal-sway,
+  .seasonal-blink,
+  .seasonal-wave,
+  .seasonal-twinkle,
+  .seasonal-flake-spin > svg,
   .category-tile svg *,
   .motion-pop,
   .motion-burst,

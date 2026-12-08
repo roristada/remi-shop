@@ -55,5 +55,8 @@
   "announcementBar": {
     "label": "Announcement",
     "dismiss": "Dismiss announcement"
+  },
+  "seasonal": {
+    "christmasGreeting": "Merry Christmas! 🎄"
   }
 }

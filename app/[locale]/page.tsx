@@ -14,6 +14,7 @@ import { BannerCarousel, type CarouselBanner } from "@/components/shop/banner-ca
 import { AnnouncementBar } from "@/components/shop/announcement-bar";
 import { CategoryIcon } from "@/components/shop/category-icon";
 import { GiveawaySpotlight } from "@/components/giveaways/giveaway-spotlight";
+import { HomeSnowman, Snowfall } from "@/components/layout/seasonal-decor";
 import { getHomeGiveaway } from "@/lib/giveaways/queries";
 import { activeSeason } from "@/lib/seasonal";
 import type { BannerTheme } from "@/lib/generated/prisma/enums";
@@ -108,6 +109,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
     });
   }
   const noticeLink = notice ? resolveLink(notice.link) : null;
+  const season = activeSeason(now);
 
   return (
     <>
@@ -119,6 +121,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           scroll={notice.scroll}
         />
       )}
+      <div className="relative">
+      {season === "christmas" && <Snowfall />}
       {banners.length > 0 ? (
         // Live banners take the hero's place (client request: a centre-card carousel, not a full-width hero).
         <div className="pt-6 pb-8 sm:pt-8">
@@ -144,10 +148,16 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         <SwatchStack products={products} caption={t("hero.caption")} />
       </section>
       )}
+      </div>
 
-      {giveaway && <GiveawaySpotlight giveaway={giveaway} now={now} halloween={activeSeason(now) === "halloween"} />}
+      {giveaway && <GiveawaySpotlight giveaway={giveaway} now={now} season={season} />}
 
-      <section aria-label={t("trust.label")} className="border-y bg-muted/30">
+      <section aria-label={t("trust.label")} className="relative border-y bg-muted/30">
+        {season === "christmas" && (
+          <div className="relative mx-auto max-w-6xl">
+            <HomeSnowman greeting={t("seasonal.christmasGreeting")} />
+          </div>
+        )}
         <div className="mx-auto max-w-6xl px-4 py-5">
           <TrustBar />
         </div>

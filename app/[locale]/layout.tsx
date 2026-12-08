@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeScript } from "@/components/layout/theme-script";
 import { activeSeason } from "@/lib/seasonal";
+import { SEASON_FAVICON } from "@/components/layout/seasonal-decor";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -38,7 +39,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
     <html lang={locale} className={`${fontVariables} h-full antialiased ${season ?? ""}`} suppressHydrationWarning>
       <head>
         <ThemeScript />
-        {season === "halloween" && <link rel="icon" href="/seasonal/halloween-icon.svg" type="image/svg+xml" sizes="any" />}
+        {season && <link rel="icon" href={SEASON_FAVICON[season]} type="image/svg+xml" sizes="any" />}
       </head>
       <body className="flex min-h-full flex-col">
         <NextIntlClientProvider>
